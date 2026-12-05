@@ -16,7 +16,7 @@ wantError := "unknown name:\"test\""
 </td><td>
 
 ```go
-wantError := `unknown error:"test"`
+wantError := `unknown name:"test"`
 ```
 
 </td></tr>

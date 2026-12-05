@@ -11,10 +11,10 @@ values automatically.
 
 ```go
 user := User{
-  FirstName: "John",
-  LastName: "Doe",
-  MiddleName: "",
-  Admin: false,
+	FirstName:  "John",
+	LastName:   "Doe",
+	MiddleName: "",
+	Admin:      false,
 }
 ```
 
@@ -22,8 +22,8 @@ user := User{
 
 ```go
 user := User{
-  FirstName: "John",
-  LastName: "Doe",
+	FirstName: "John",
+	LastName:  "Doe",
 }
 ```
 
@@ -38,11 +38,11 @@ test cases in [Test Tables](test-table.md) can benefit from names of fields
 even when they are zero-valued.
 
 ```go
-tests := []struct{
-  give string
-  want int
+tests := []struct {
+	give string
+	want int
 }{
-  {give: "0", want: 0},
-  // ...
+	{give: "0", want: 0},
+	// ...
 }
 ```

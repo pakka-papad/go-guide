@@ -14,10 +14,10 @@ This is the grouping applied by goimports by default.
 
 ```go
 import (
-  "fmt"
-  "os"
-  "go.uber.org/atomic"
-  "golang.org/x/sync/errgroup"
+	"fmt"
+	"example.com/project/store"
+	"golang.org/x/sync/errgroup"
+	"os"
 )
 ```
 
@@ -25,11 +25,11 @@ import (
 
 ```go
 import (
-  "fmt"
-  "os"
+	"fmt"
+	"os"
 
-  "go.uber.org/atomic"
-  "golang.org/x/sync/errgroup"
+	"example.com/project/store"
+	"golang.org/x/sync/errgroup"
 )
 ```
 

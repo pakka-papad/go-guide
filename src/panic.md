@@ -13,14 +13,14 @@ allow the caller to decide how to handle it.
 
 ```go
 func run(args []string) {
-  if len(args) == 0 {
-    panic("an argument is required")
-  }
-  // ...
+	if len(args) == 0 {
+		panic("an argument is required")
+	}
+	// ...
 }
 
 func main() {
-  run(os.Args[1:])
+	run(os.Args[1:])
 }
 ```
 
@@ -28,18 +28,18 @@ func main() {
 
 ```go
 func run(args []string) error {
-  if len(args) == 0 {
-    return errors.New("an argument is required")
-  }
-  // ...
-  return nil
+	if len(args) == 0 {
+		return errors.New("an argument is required")
+	}
+	// ...
+	return nil
 }
 
 func main() {
-  if err := run(os.Args[1:]); err != nil {
-    fmt.Fprintln(os.Stderr, err)
-    os.Exit(1)
-  }
+	if runError := run(os.Args[1:]); runError != nil {
+		fmt.Fprintln(os.Stderr, runError)
+		os.Exit(1)
+	}
 }
 ```
 
@@ -52,7 +52,7 @@ program initialization: bad things at program startup that should abort the
 program may cause panic.
 
 ```go
-var _statusTemplate = template.Must(template.New("name").Parse("_statusHTML"))
+var statusTemplate = template.Must(template.New("name").Parse("_statusHTML"))
 ```
 
 Even in tests, prefer `t.Fatal` or `t.FailNow` over panics to ensure that the
@@ -66,9 +66,9 @@ test is marked as failed.
 ```go
 // func TestFoo(t *testing.T)
 
-f, err := os.CreateTemp("", "test")
-if err != nil {
-  panic("failed to set up test")
+inputFile, createError := os.CreateTemp("", "test")
+if createError != nil {
+	panic("failed to set up test")
 }
 ```
 
@@ -77,9 +77,9 @@ if err != nil {
 ```go
 // func TestFoo(t *testing.T)
 
-f, err := os.CreateTemp("", "test")
-if err != nil {
-  t.Fatal("failed to set up test")
+inputFile, createError := os.CreateTemp("", "test")
+if createError != nil {
+	t.Fatal("failed to set up test")
 }
 ```
 

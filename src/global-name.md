@@ -1,50 +1,23 @@
-# Prefix Unexported Globals with _
+# Name Package-Level Values Clearly
 
-Prefix unexported top-level `var`s and `const`s with `_` to make it clear when
-they are used that they are global symbols.
-
-Rationale: Top-level variables and constants have a package scope. Using a
-generic name makes it easy to accidentally use the wrong value in a different
-file.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Use descriptive MixedCaps names for package-level variables and constants.
+Do not prefix names with an underscore just to identify package scope.
+An initial capital letter controls whether a name is exported, as usual in Go.
 
 ```go
-// foo.go
-
 const (
-  defaultPort = 8080
-  defaultUser = "user"
+	recordHeaderSize = 17
+	maxRecordSize    = 64 << 20
 )
 
-// bar.go
-
-func Bar() {
-  defaultPort := 9090
-  ...
-  fmt.Println("Default port", defaultPort)
-
-  // We will not see a compile error if the first line of
-  // Bar() is deleted.
-}
+var recordCRCTable = crc32.MakeTable(crc32.Castagnoli)
 ```
 
-</td><td>
+Do not shadow these names inside functions.
+Choose a distinct name such as `configuredSegmentSize` for a local configuration value.
+Keep values local unless they are shared or belong to the package's contract;
+see [Reduce Scope of Variables](var-scope.md).
 
-```go
-// foo.go
-
-const (
-  _defaultPort = 8080
-  _defaultUser = "user"
-)
-```
-
-</td></tr>
-</tbody></table>
-
-**Exception**: Unexported error values may use the prefix `err` without the underscore.
-See [Error Naming](error-name.md).
+Sentinel errors retain the `Err` or `err` prefix; see [Error Naming](error-name.md).
+The blank identifier `_` retains its usual uses, including discarding results
+and checking interface compliance.

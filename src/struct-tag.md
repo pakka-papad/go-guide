@@ -11,13 +11,13 @@ should be annotated with the relevant tag.
 
 ```go
 type Stock struct {
-  Price int
-  Name  string
+	Price int
+	Name  string
 }
 
-bytes, err := json.Marshal(Stock{
-  Price: 137,
-  Name:  "UBER",
+encodedStock, marshalError := json.Marshal(Stock{
+	Price: 137,
+	Name:  "UBER",
 })
 ```
 
@@ -25,14 +25,14 @@ bytes, err := json.Marshal(Stock{
 
 ```go
 type Stock struct {
-  Price int    `json:"price"`
-  Name  string `json:"name"`
-  // Safe to rename Name to Symbol.
+	Price int    `json:"price"`
+	Name  string `json:"name"`
+	// Safe to rename Name to Symbol.
 }
 
-bytes, err := json.Marshal(Stock{
-  Price: 137,
-  Name:  "UBER",
+encodedStock, marshalError := json.Marshal(Stock{
+	Price: 137,
+	Name:  "UBER",
 })
 ```
 

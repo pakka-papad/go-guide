@@ -1,94 +1,97 @@
 # nil is a valid slice
 
-`nil` is a valid slice of length 0. This means that,
+`nil` is a valid slice of length 0.
 
-- You should not return a slice of length zero explicitly. Return `nil`
-  instead.
+## Returning Empty Slices
 
-  <table>
-  <thead><tr><th>Bad</th><th>Good</th></tr></thead>
-  <tbody>
-  <tr><td>
+Return `nil` rather than allocating an empty slice.
 
-  ```go
-  if x == "" {
-    return []int{}
-  }
-  ```
+<table>
+<thead><tr><th>Bad</th><th>Good</th></tr></thead>
+<tbody>
+<tr><td>
 
-  </td><td>
+```go
+if x == "" {
+	return []int{}
+}
+```
 
-  ```go
-  if x == "" {
-    return nil
-  }
-  ```
+</td><td>
 
-  </td></tr>
-  </tbody></table>
+```go
+if x == "" {
+	return nil
+}
+```
 
-- To check if a slice is empty, always use `len(s) == 0`. Do not check for
-  `nil`.
+</td></tr>
+</tbody></table>
 
-  <table>
-  <thead><tr><th>Bad</th><th>Good</th></tr></thead>
-  <tbody>
-  <tr><td>
+## Checking Emptiness
 
-  ```go
-  func isEmpty(s []string) bool {
-    return s == nil
-  }
-  ```
+Check `len(values) == 0`, not whether a slice is `nil`.
 
-  </td><td>
+<table>
+<thead><tr><th>Bad</th><th>Good</th></tr></thead>
+<tbody>
+<tr><td>
 
-  ```go
-  func isEmpty(s []string) bool {
-    return len(s) == 0
-  }
-  ```
+```go
+func isEmpty(values []string) bool {
+	return values == nil
+}
+```
 
-  </td></tr>
-  </tbody></table>
+</td><td>
 
-- The zero value (a slice declared with `var`) is usable immediately without
-  `make()`.
+```go
+func isEmpty(values []string) bool {
+	return len(values) == 0
+}
+```
 
-  <table>
-  <thead><tr><th>Bad</th><th>Good</th></tr></thead>
-  <tbody>
-  <tr><td>
+</td></tr>
+</tbody></table>
 
-  ```go
-  nums := []int{}
-  // or, nums := make([]int)
+## Declaring Empty Slices
 
-  if add1 {
-    nums = append(nums, 1)
-  }
+The zero value is ready for appending without an initial allocation.
 
-  if add2 {
-    nums = append(nums, 2)
-  }
-  ```
+<table>
+<thead><tr><th>Bad</th><th>Good</th></tr></thead>
+<tbody>
+<tr><td>
 
-  </td><td>
+```go
+numbers := []int{}
+// or, numbers := make([]int)
 
-  ```go
-  var nums []int
+if add1 {
+	numbers = append(numbers, 1)
+}
 
-  if add1 {
-    nums = append(nums, 1)
-  }
+if add2 {
+	numbers = append(numbers, 2)
+}
+```
 
-  if add2 {
-    nums = append(nums, 2)
-  }
-  ```
+</td><td>
 
-  </td></tr>
-  </tbody></table>
+```go
+var numbers []int
+
+if add1 {
+	numbers = append(numbers, 1)
+}
+
+if add2 {
+	numbers = append(numbers, 2)
+}
+```
+
+</td></tr>
+</tbody></table>
 
 Remember that, while it is a valid slice, a nil slice is not equivalent to an
 allocated slice of length 0 - one is nil and the other is not - and the two may

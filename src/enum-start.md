@@ -13,9 +13,9 @@ should usually start your enums on a non-zero value.
 type Operation int
 
 const (
-  Add Operation = iota
-  Subtract
-  Multiply
+	Add Operation = iota
+	Subtract
+	Multiply
 )
 
 // Add=0, Subtract=1, Multiply=2
@@ -27,9 +27,9 @@ const (
 type Operation int
 
 const (
-  Add Operation = iota + 1
-  Subtract
-  Multiply
+	Add Operation = iota + 1
+	Subtract
+	Multiply
 )
 
 // Add=1, Subtract=2, Multiply=3
@@ -45,9 +45,9 @@ zero value case is the desirable default behavior.
 type LogOutput int
 
 const (
-  LogToStdout LogOutput = iota
-  LogToFile
-  LogToRemote
+	LogToStdout LogOutput = iota
+	LogToFile
+	LogToRemote
 )
 
 // LogToStdout=0, LogToFile=1, LogToRemote=2

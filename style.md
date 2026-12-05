@@ -5,7 +5,7 @@
 
 <!-- markdownlint-disable MD033 -->
 
-# Uber Go Style Guide
+# Go Style Guide
 
 - [Introduction](#introduction)
 - [Guidelines](#guidelines)
@@ -15,7 +15,7 @@
   - [Zero-value Mutexes are Valid](#zero-value-mutexes-are-valid)
   - [Copy Slices and Maps at Boundaries](#copy-slices-and-maps-at-boundaries)
   - [Defer to Clean Up](#defer-to-clean-up)
-  - [Channel Size is One or None](#channel-size-is-one-or-none)
+  - [Choose Channel Capacity Deliberately](#choose-channel-capacity-deliberately)
   - [Start Enums at One](#start-enums-at-one)
   - [Use `"time"` to handle time](#use-time-to-handle-time)
   - [Errors](#errors)
@@ -25,7 +25,7 @@
     - [Handle Errors Once](#handle-errors-once)
   - [Handle Type Assertion Failures](#handle-type-assertion-failures)
   - [Don't Panic](#dont-panic)
-  - [Use go.uber.org/atomic](#use-gouberorgatomic)
+  - [Use Standard-Library Typed Atomics](#use-standard-library-typed-atomics)
   - [Avoid Mutable Globals](#avoid-mutable-globals)
   - [Avoid Embedding Types in Public Structs](#avoid-embedding-types-in-public-structs)
   - [Avoid Using Built-In Names](#avoid-using-built-in-names)
@@ -41,7 +41,9 @@
   - [Avoid repeated string-to-byte conversions](#avoid-repeated-string-to-byte-conversions)
   - [Prefer Specifying Container Capacity](#prefer-specifying-container-capacity)
 - [Style](#style)
-  - [Avoid overly long lines](#avoid-overly-long-lines)
+  - [Formatting and Line Length](#formatting-and-line-length)
+  - [Use Descriptive Names and Avoid Shadowing](#use-descriptive-names-and-avoid-shadowing)
+  - [Document Contracts and Ownership](#document-contracts-and-ownership)
   - [Be Consistent](#be-consistent)
   - [Group Similar Declarations](#group-similar-declarations)
   - [Import Group Ordering](#import-group-ordering)
@@ -52,7 +54,7 @@
   - [Reduce Nesting](#reduce-nesting)
   - [Unnecessary Else](#unnecessary-else)
   - [Top-level Variable Declarations](#top-level-variable-declarations)
-  - [Prefix Unexported Globals with _](#prefix-unexported-globals-with-_)
+  - [Name Package-Level Values Clearly](#name-package-level-values-clearly)
   - [Embedding in Structs](#embedding-in-structs)
   - [Local Variable Declarations](#local-variable-declarations)
   - [nil is a valid slice](#nil-is-a-valid-slice)
@@ -69,43 +71,36 @@
   - [Naming Printf-style Functions](#naming-printf-style-functions)
 - [Patterns](#patterns)
   - [Test Tables](#test-tables)
-  - [Functional Options](#functional-options)
+  - [Prefer Options Structs](#prefer-options-structs)
 - [Linting](#linting)
 
 ## Introduction
 
-Styles are the conventions that govern our code. The term style is a bit of a
-misnomer, since these conventions cover far more than just source file
-formatting—gofmt handles that for us.
+This guide adapts the [Uber Go Style Guide](https://github.com/uber-go/guide)
+The upstream guide was originally created by [Prashant Varanasi](https://github.com/prashantv) and [Simon Newton](https://github.com/nomis52).
+This fork retains its general Go guidance and makes our differences explicit.
 
-The goal of this guide is to manage this complexity by describing in detail the
-Dos and Don'ts of writing Go code at Uber. These rules exist to keep the code
-base manageable while still allowing engineers to use Go language features
-productively.
+Our conventions favor readable names, explicit ownership, and straightforward code:
 
-This guide was originally created by [Prashant Varanasi](https://github.com/prashantv) and [Simon Newton](https://github.com/nomis52) as
-a way to bring some colleagues up to speed with using Go. Over the years it has
-been amended based on feedback from others.
+- Use descriptive names, including receiver names, and avoid variable shadowing.
+- Name local errors after the failed operation, such as `openError` or `directorySyncError`.
+- Use `gofmt` and aim for about 100 columns without treating it as a hard limit.
+- Prefer standard-library typed atomics and ordinary package-level names.
+- Prefer options structs over introducing functional options for speculative expansion.
+- Document ownership, lock requirements, shutdown, and error outcomes.
 
-This documents idiomatic conventions in Go code that we follow at Uber. A lot
-of these are general guidelines for Go, while others extend upon external
-resources:
+Examples labeled **Bad** intentionally illustrate discouraged patterns.
+Other examples should follow these conventions even when explaining another rule.
+
+This guide builds on the standard Go resources:
 
 1. [Effective Go](https://go.dev/doc/effective_go)
 2. [Go Common Mistakes](https://go.dev/wiki/CommonMistakes)
 3. [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments)
 
-We aim for the code samples to be accurate for the two most recent minor versions
-of Go [releases](https://go.dev/doc/devel/release).
-
-All code should be error-free when run through `golint` and `go vet`. We
-recommend setting up your editor to:
-
-- Run `goimports` on save
-- Run `golint` and `go vet` to check for errors
-
-You can find information in editor support for Go tools here:
-https://go.dev/wiki/IDEsAndTextEditorPlugins
+Use the Go version supported by the repository.
+Format code with `gofmt` and check it with `go vet`.
+`goimports` may also manage imports; see [Linting](#linting) for additional checks.
 
 ## Guidelines
 
@@ -146,9 +141,9 @@ type Handler struct {
 
 
 
-func (h *Handler) ServeHTTP(
-  w http.ResponseWriter,
-  r *http.Request,
+func (handler *Handler) ServeHTTP(
+  responseWriter http.ResponseWriter,
+  request *http.Request,
 ) {
   ...
 }
@@ -158,16 +153,16 @@ func (h *Handler) ServeHTTP(
 
 ```go
 type Handler struct {
-  // ...
+	// ...
 }
 
 var _ http.Handler = (*Handler)(nil)
 
-func (h *Handler) ServeHTTP(
-  w http.ResponseWriter,
-  r *http.Request,
+func (handler *Handler) ServeHTTP(
+	responseWriter http.ResponseWriter,
+	request *http.Request,
 ) {
-  // ...
+	// ...
 }
 ```
 
@@ -183,17 +178,17 @@ an empty struct for struct types.
 
 ```go
 type LogHandler struct {
-  h   http.Handler
-  log *zap.Logger
+	delegate http.Handler
+	log      *zap.Logger
 }
 
 var _ http.Handler = LogHandler{}
 
-func (h LogHandler) ServeHTTP(
-  w http.ResponseWriter,
-  r *http.Request,
+func (handler LogHandler) ServeHTTP(
+	responseWriter http.ResponseWriter,
+	request *http.Request,
 ) {
-  // ...
+	// ...
 }
 ```
 
@@ -283,15 +278,15 @@ never need a pointer to a mutex.
 <tr><td>
 
 ```go
-mu := new(sync.Mutex)
-mu.Lock()
+entriesMutex := new(sync.Mutex)
+entriesMutex.Lock()
 ```
 
 </td><td>
 
 ```go
-var mu sync.Mutex
-mu.Lock()
+var entriesMutex sync.Mutex
+entriesMutex.Lock()
 ```
 
 </td></tr>
@@ -307,22 +302,22 @@ it. Do not embed the mutex on the struct, even if the struct is not exported.
 
 ```go
 type SMap struct {
-  sync.Mutex
+	sync.Mutex
 
-  data map[string]string
+	data map[string]string
 }
 
 func NewSMap() *SMap {
-  return &SMap{
-    data: make(map[string]string),
-  }
+	return &SMap{
+		data: make(map[string]string),
+	}
 }
 
-func (m *SMap) Get(k string) string {
-  m.Lock()
-  defer m.Unlock()
+func (currentMap *SMap) Get(key string) string {
+	currentMap.Lock()
+	defer currentMap.Unlock()
 
-  return m.data[k]
+	return currentMap.data[key]
 }
 ```
 
@@ -330,22 +325,22 @@ func (m *SMap) Get(k string) string {
 
 ```go
 type SMap struct {
-  mu sync.Mutex
+	entriesMutex sync.Mutex
 
-  data map[string]string
+	data map[string]string
 }
 
 func NewSMap() *SMap {
-  return &SMap{
-    data: make(map[string]string),
-  }
+	return &SMap{
+		data: make(map[string]string),
+	}
 }
 
-func (m *SMap) Get(k string) string {
-  m.mu.Lock()
-  defer m.mu.Unlock()
+func (currentMap *SMap) Get(key string) string {
+	currentMap.entriesMutex.Lock()
+	defer currentMap.entriesMutex.Unlock()
 
-  return m.data[k]
+	return currentMap.data[key]
 }
 ```
 
@@ -366,8 +361,12 @@ callers.
 
 ### Copy Slices and Maps at Boundaries
 
-Slices and maps contain pointers to the underlying data so be wary of scenarios
-when they need to be copied.
+Slices and maps refer to shared underlying data.
+Document whether a boundary retains, copies, or borrows that data.
+Copy retained data when later caller mutations must not affect it.
+A synchronous operation may borrow data for the duration of the call
+if its contract requires the caller not to mutate it during that call.
+Do not add a redundant copy when the operation already creates its own representation.
 
 #### Receiving Slices and Maps
 
@@ -381,14 +380,14 @@ if you store a reference to it.
 <td>
 
 ```go
-func (d *Driver) SetTrips(trips []Trip) {
-  d.trips = trips
+func (currentDriver *Driver) SetTrips(trips []Trip) {
+  currentDriver.trips = trips
 }
 
 trips := ...
-d1.SetTrips(trips)
+driver.SetTrips(trips)
 
-// Did you mean to modify d1.trips?
+// Did you mean to modify driver.trips?
 trips[0] = ...
 ```
 
@@ -396,15 +395,15 @@ trips[0] = ...
 <td>
 
 ```go
-func (d *Driver) SetTrips(trips []Trip) {
-  d.trips = make([]Trip, len(trips))
-  copy(d.trips, trips)
+func (currentDriver *Driver) SetTrips(trips []Trip) {
+  currentDriver.trips = make([]Trip, len(trips))
+  copy(currentDriver.trips, trips)
 }
 
 trips := ...
-d1.SetTrips(trips)
+driver.SetTrips(trips)
 
-// We can now modify trips[0] without affecting d1.trips.
+// We can now modify trips[0] without affecting driver.trips.
 trips[0] = ...
 ```
 
@@ -426,16 +425,16 @@ state.
 
 ```go
 type Stats struct {
-  mu sync.Mutex
+  countersMutex sync.Mutex
   counters map[string]int
 }
 
 // Snapshot returns the current stats.
-func (s *Stats) Snapshot() map[string]int {
-  s.mu.Lock()
-  defer s.mu.Unlock()
+func (currentStats *Stats) Snapshot() map[string]int {
+  currentStats.countersMutex.Lock()
+  defer currentStats.countersMutex.Unlock()
 
-  return s.counters
+  return currentStats.counters
 }
 
 // snapshot is no longer protected by the mutex, so any
@@ -447,17 +446,17 @@ snapshot := stats.Snapshot()
 
 ```go
 type Stats struct {
-  mu sync.Mutex
+  countersMutex sync.Mutex
   counters map[string]int
 }
 
-func (s *Stats) Snapshot() map[string]int {
-  s.mu.Lock()
-  defer s.mu.Unlock()
+func (currentStats *Stats) Snapshot() map[string]int {
+  currentStats.countersMutex.Lock()
+  defer currentStats.countersMutex.Unlock()
 
-  result := make(map[string]int, len(s.counters))
-  for k, v := range s.counters {
-    result[k] = v
+  result := make(map[string]int, len(currentStats.counters))
+  for key, value := range currentStats.counters {
+    result[key] = value
   }
   return result
 }
@@ -469,9 +468,14 @@ snapshot := stats.Snapshot()
 </td></tr>
 </tbody></table>
 
+Copies made by `maps.Clone` and `slices.Clone` are shallow.
+Referenced slices, maps, and pointers inside elements remain shared.
+Document whether a shallow copy meets the ownership contract.
+
 ### Defer to Clean Up
 
-Use defer to clean up resources such as files and locks.
+Use `defer` for cleanup that belongs at function exit, such as releasing
+a lock held for the rest of the function or closing a file owned by that function.
 
 <table>
 <thead><tr><th>Bad</th><th>Good</th></tr></thead>
@@ -479,15 +483,15 @@ Use defer to clean up resources such as files and locks.
 <tr><td>
 
 ```go
-p.Lock()
-if p.count < 10 {
-  p.Unlock()
-  return p.count
+counter.Lock()
+if counter.count < 10 {
+	counter.Unlock()
+	return counter.count
 }
 
-p.count++
-newCount := p.count
-p.Unlock()
+counter.count++
+newCount := counter.count
+counter.Unlock()
 
 return newCount
 
@@ -497,15 +501,15 @@ return newCount
 </td><td>
 
 ```go
-p.Lock()
-defer p.Unlock()
+counter.Lock()
+defer counter.Unlock()
 
-if p.count < 10 {
-  return p.count
+if counter.count < 10 {
+	return counter.count
 }
 
-p.count++
-return p.count
+counter.count++
+return counter.count
 
 // more readable
 ```
@@ -513,41 +517,52 @@ return p.count
 </td></tr>
 </tbody></table>
 
-Defer has an extremely small overhead and should be avoided only if you can
-prove that your function execution time is in the order of nanoseconds. The
-readability win of using defers is worth the miniscule cost of using them. This
-is especially true for larger methods that have more than simple memory
-accesses, where the other computations are more significant than the `defer`.
+Prefer `defer` when it makes ownership and all return paths clear.
+Release a lock explicitly when its critical section must end before the function does,
+such as before blocking on an event queue or waiting for a goroutine.
+Document that boundary and ensure every path releases the lock.
+Do not defer a close when ownership of the resource is being returned to the caller.
 
-### Channel Size is One or None
-
-Channels should usually have a size of one or be unbuffered. By default,
-channels are unbuffered and have a size of zero. Any other size
-must be subject to a high level of scrutiny. Consider how the size is
-determined, what prevents the channel from filling up under load and blocking
-writers, and what happens when this occurs.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Check cleanup errors when they affect correctness.
+In persistence code, an unchecked deferred `Close` is not a substitute for checking
+write, sync, and close outcomes.
+Use `errors.Join` when the main operation and cleanup can both fail:
 
 ```go
-// Ought to be enough for anybody!
-c := make(chan int, 64)
+syncError := segmentFile.Sync()
+closeError := segmentFile.Close()
+return errors.Join(syncError, closeError)
 ```
 
-</td><td>
+A named error result is appropriate when deferred cleanup must affect the returned error.
+Give it an operation-specific name and do not shadow it.
+
+### Choose Channel Capacity Deliberately
+
+Use unbuffered channels for rendezvous and size-one channels for a single pending
+notification or result when those semantics fit.
+Larger buffers are appropriate for bounded work or event queues when their capacity
+and behavior are deliberate.
+
+For a buffered queue, document:
+
+- What the capacity bounds and why that bound was chosen.
+- Whether a full queue blocks producers, drops events, or returns an error.
+- Who closes the channel and how consumers drain or stop.
+- Which locks a producer may hold while blocked.
 
 ```go
-// Size of one
-c := make(chan int, 1) // or
-// Unbuffered channel, size of zero
-c := make(chan int)
+// Bound pending event metadata to 128 entries to cap queue memory.
+// Producers block when full; accounting events must never be dropped.
+// Send after releasing the write lock. Shutdown stops producers,
+// closes the queue, and waits for the consumer to drain it.
+const storeEventBufferSize = 128
+events := make(chan storeEvent, storeEventBufferSize)
 ```
 
-</td></tr>
-</tbody></table>
+This capacity is an example, not a default for other queues.
+Check the choice against workload measurements when throughput matters.
+A buffer delays backpressure; it does not eliminate it or fix a shutdown deadlock.
 
 ### Start Enums at One
 
@@ -564,9 +579,9 @@ should usually start your enums on a non-zero value.
 type Operation int
 
 const (
-  Add Operation = iota
-  Subtract
-  Multiply
+	Add Operation = iota
+	Subtract
+	Multiply
 )
 
 // Add=0, Subtract=1, Multiply=2
@@ -578,9 +593,9 @@ const (
 type Operation int
 
 const (
-  Add Operation = iota + 1
-  Subtract
-  Multiply
+	Add Operation = iota + 1
+	Subtract
+	Multiply
 )
 
 // Add=1, Subtract=2, Multiply=3
@@ -596,9 +611,9 @@ zero value case is the desirable default behavior.
 type LogOutput int
 
 const (
-  LogToStdout LogOutput = iota
-  LogToFile
-  LogToRemote
+	LogToStdout LogOutput = iota
+	LogToFile
+	LogToRemote
 )
 
 // LogToStdout=0, LogToFile=1, LogToRemote=2
@@ -635,7 +650,7 @@ Use [`time.Time`](https://pkg.go.dev/time#Time) when dealing with instants of ti
 
 ```go
 func isActive(now, start, stop int) bool {
-  return start <= now && now < stop
+	return start <= now && now < stop
 }
 ```
 
@@ -643,7 +658,7 @@ func isActive(now, start, stop int) bool {
 
 ```go
 func isActive(now, start, stop time.Time) bool {
-  return (start.Before(now) || start.Equal(now)) && now.Before(stop)
+	return (start.Before(now) || start.Equal(now)) && now.Before(stop)
 }
 ```
 
@@ -725,7 +740,7 @@ is included in the name of the field.
 ```go
 // {"interval": 2}
 type Config struct {
-  Interval int `json:"interval"`
+	Interval int `json:"interval"`
 }
 ```
 
@@ -734,7 +749,7 @@ type Config struct {
 ```go
 // {"intervalMillis": 2000}
 type Config struct {
-  IntervalMillis int `json:"intervalMillis"`
+	IntervalMillis int `json:"intervalMillis"`
 }
 ```
 
@@ -795,7 +810,7 @@ func Open() error {
 
 // package bar
 
-if err := foo.Open(); err != nil {
+if openError := foo.Open(); openError != nil {
   // Can't handle the error.
   panic("unknown error")
 }
@@ -814,8 +829,8 @@ func Open() error {
 
 // package bar
 
-if err := foo.Open(); err != nil {
-  if errors.Is(err, foo.ErrCouldNotOpen) {
+if openError := foo.Open(); openError != nil {
+  if errors.Is(openError, foo.ErrCouldNotOpen) {
     // handle the error
   } else {
     panic("unknown error")
@@ -838,13 +853,13 @@ and a custom `error` if the caller does need to match it.
 ```go
 // package foo
 
-func Open(file string) error {
-  return fmt.Errorf("file %q not found", file)
+func Open(filePath string) error {
+  return fmt.Errorf("file %q not found", filePath)
 }
 
 // package bar
 
-if err := foo.Open("testfile.txt"); err != nil {
+if openError := foo.Open("testfile.txt"); openError != nil {
   // Can't handle the error.
   panic("unknown error")
 }
@@ -859,20 +874,20 @@ type NotFoundError struct {
   File string
 }
 
-func (e *NotFoundError) Error() string {
-  return fmt.Sprintf("file %q not found", e.File)
+func (notFoundError *NotFoundError) Error() string {
+  return fmt.Sprintf("file %q not found", notFoundError.File)
 }
 
-func Open(file string) error {
-  return &NotFoundError{File: file}
+func Open(filePath string) error {
+  return &NotFoundError{File: filePath}
 }
 
 
 // package bar
 
-if err := foo.Open("testfile.txt"); err != nil {
-  var notFound *NotFoundError
-  if errors.As(err, &notFound) {
+if openError := foo.Open("testfile.txt"); openError != nil {
+  var notFound *foo.NotFoundError
+  if errors.As(openError, &notFound) {
     // handle the error
   } else {
     panic("unknown error")
@@ -927,20 +942,20 @@ percolates up through the stack:
 <tr><td>
 
 ```go
-s, err := store.New()
-if err != nil {
-    return fmt.Errorf(
-        "failed to create new store: %w", err)
+currentStore, storeCreateError := store.New()
+if storeCreateError != nil {
+	return fmt.Errorf(
+		"failed to create new store: %w", storeCreateError)
 }
 ```
 
 </td><td>
 
 ```go
-s, err := store.New()
-if err != nil {
-    return fmt.Errorf(
-        "new store: %w", err)
+currentStore, storeCreateError := store.New()
+if storeCreateError != nil {
+	return fmt.Errorf(
+		"new store: %w", storeCreateError)
 }
 ```
 
@@ -968,23 +983,23 @@ See also [Don't just check errors, handle them gracefully](https://dave.cheney.n
 
 For error values stored as global variables,
 use the prefix `Err` or `err` depending on whether they're exported.
-This guidance supersedes the [Prefix Unexported Globals with _](#prefix-unexported-globals-with-_).
+Do not add a leading underscore; see [Name Package-Level Values Clearly](#name-package-level-values-clearly).
 
 ```go
 var (
-  // The following two errors are exported
-  // so that users of this package can match them
-  // with errors.Is.
+	// The following two errors are exported
+	// so that users of this package can match them
+	// with errors.Is.
 
-  ErrBrokenLink = errors.New("link is broken")
-  ErrCouldNotOpen = errors.New("could not open")
+	ErrBrokenLink   = errors.New("link is broken")
+	ErrCouldNotOpen = errors.New("could not open")
 
-  // This error is not exported because
-  // we don't want to make it part of our public API.
-  // We may still use it inside the package
-  // with errors.Is.
+	// This error is not exported because
+	// we don't want to make it part of our public API.
+	// We may still use it inside the package
+	// with errors.Is.
 
-  errNotFound = errors.New("not found")
+	errNotFound = errors.New("not found")
 )
 ```
 
@@ -996,11 +1011,11 @@ For custom error types, use the suffix `Error` instead.
 // with errors.As.
 
 type NotFoundError struct {
-  File string
+	File string
 }
 
-func (e *NotFoundError) Error() string {
-  return fmt.Sprintf("file %q not found", e.File)
+func (currentError *NotFoundError) Error() string {
+	return fmt.Sprintf("file %q not found", currentError.File)
 }
 
 // And this error is not exported because
@@ -1009,13 +1024,36 @@ func (e *NotFoundError) Error() string {
 // with errors.As.
 
 type resolveError struct {
-  Path string
+	Path string
 }
 
-func (e *resolveError) Error() string {
-  return fmt.Sprintf("resolve %q", e.Path)
+func (currentError *resolveError) Error() string {
+	return fmt.Sprintf("resolve %q", currentError.Path)
 }
 ```
+
+##### Local Error Variables
+
+Name local errors after the failed operation, with an `Error` suffix.
+Use `openError`, `statError`, `recordReadError`, or `directorySyncError`
+instead of a generic `err`.
+Use distinct names for different operations and avoid shadowing an existing error,
+including a named return value.
+
+```go
+segmentFile, openError := os.Open(segmentPath)
+if openError != nil {
+	return openError
+}
+fileInfo, statError := segmentFile.Stat()
+if statError != nil {
+	return errors.Join(statError, segmentFile.Close())
+}
+// Use fileInfo and close segmentFile when its owner is done with it.
+```
+
+The `Err`/`err` prefix convention applies to package-level sentinel errors,
+not to local operation errors.
 
 #### Handle Errors Once
 
@@ -1054,11 +1092,11 @@ Doing so makes a lot of noise in the application logs for little value.
 </td><td>
 
 ```go
-u, err := getUser(id)
-if err != nil {
-  // BAD: See description
-  log.Printf("Could not get user %q: %v", id, err)
-  return err
+user, userLookupError := getUser(userID)
+if userLookupError != nil {
+	// BAD: See description
+	log.Printf("Could not get user %q: %v", userID, userLookupError)
+	return userLookupError
 }
 ```
 
@@ -1074,9 +1112,9 @@ if relevant.
 </td><td>
 
 ```go
-u, err := getUser(id)
-if err != nil {
-  return fmt.Errorf("get user %q: %w", id, err)
+user, userLookupError := getUser(userID)
+if userLookupError != nil {
+	return fmt.Errorf("get user %q: %w", userID, userLookupError)
 }
 ```
 
@@ -1092,10 +1130,10 @@ by recovering from it.
 </td><td>
 
 ```go
-if err := emitMetrics(); err != nil {
-  // Failure to write metrics should not
-  // break the application.
-  log.Printf("Could not emit metrics: %v", err)
+if metricsError := emitMetrics(); metricsError != nil {
+	// Failure to write metrics should not
+	// break the application.
+	log.Printf("Could not emit metrics: %v", metricsError)
 }
 
 ```
@@ -1115,14 +1153,14 @@ Callers further up the stack will handle other errors.
 </td><td>
 
 ```go
-tz, err := getUserTimeZone(id)
-if err != nil {
-  if errors.Is(err, ErrUserNotFound) {
-    // User doesn't exist. Use UTC.
-    tz = time.UTC
-  } else {
-    return fmt.Errorf("get user %q: %w", id, err)
-  }
+timeZone, timeZoneError := getUserTimeZone(userID)
+if timeZoneError != nil {
+	if errors.Is(timeZoneError, ErrUserNotFound) {
+		// User doesn't exist. Use UTC.
+		timeZone = time.UTC
+	} else {
+		return fmt.Errorf("get user %q: %w", userID, timeZoneError)
+	}
 }
 ```
 
@@ -1140,15 +1178,15 @@ type. Therefore, always use the "comma ok" idiom.
 <tr><td>
 
 ```go
-t := i.(string)
+text := value.(string)
 ```
 
 </td><td>
 
 ```go
-t, ok := i.(string)
+text, ok := value.(string)
 if !ok {
-  // handle the error gracefully
+	// handle the error gracefully
 }
 ```
 
@@ -1171,14 +1209,14 @@ allow the caller to decide how to handle it.
 
 ```go
 func run(args []string) {
-  if len(args) == 0 {
-    panic("an argument is required")
-  }
-  // ...
+	if len(args) == 0 {
+		panic("an argument is required")
+	}
+	// ...
 }
 
 func main() {
-  run(os.Args[1:])
+	run(os.Args[1:])
 }
 ```
 
@@ -1186,18 +1224,18 @@ func main() {
 
 ```go
 func run(args []string) error {
-  if len(args) == 0 {
-    return errors.New("an argument is required")
-  }
-  // ...
-  return nil
+	if len(args) == 0 {
+		return errors.New("an argument is required")
+	}
+	// ...
+	return nil
 }
 
 func main() {
-  if err := run(os.Args[1:]); err != nil {
-    fmt.Fprintln(os.Stderr, err)
-    os.Exit(1)
-  }
+	if runError := run(os.Args[1:]); runError != nil {
+		fmt.Fprintln(os.Stderr, runError)
+		os.Exit(1)
+	}
 }
 ```
 
@@ -1210,7 +1248,7 @@ program initialization: bad things at program startup that should abort the
 program may cause panic.
 
 ```go
-var _statusTemplate = template.Must(template.New("name").Parse("_statusHTML"))
+var statusTemplate = template.Must(template.New("name").Parse("_statusHTML"))
 ```
 
 Even in tests, prefer `t.Fatal` or `t.FailNow` over panics to ensure that the
@@ -1224,9 +1262,9 @@ test is marked as failed.
 ```go
 // func TestFoo(t *testing.T)
 
-f, err := os.CreateTemp("", "test")
-if err != nil {
-  panic("failed to set up test")
+inputFile, createError := os.CreateTemp("", "test")
+if createError != nil {
+	panic("failed to set up test")
 }
 ```
 
@@ -1235,69 +1273,37 @@ if err != nil {
 ```go
 // func TestFoo(t *testing.T)
 
-f, err := os.CreateTemp("", "test")
-if err != nil {
-  t.Fatal("failed to set up test")
+inputFile, createError := os.CreateTemp("", "test")
+if createError != nil {
+	t.Fatal("failed to set up test")
 }
 ```
 
 </td></tr>
 </tbody></table>
 
-### Use go.uber.org/atomic
+### Use Standard-Library Typed Atomics
 
-Atomic operations with the [sync/atomic](https://pkg.go.dev/sync/atomic) package operate on the raw types
-(`int32`, `int64`, etc.) so it is easy to forget to use the atomic operation to
-read or modify the variables.
-
-[go.uber.org/atomic](https://pkg.go.dev/go.uber.org/atomic) adds type safety to these operations by hiding the
-underlying type. Additionally, it includes a convenient `atomic.Bool` type.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Use the typed values in [`sync/atomic`](https://pkg.go.dev/sync/atomic), such as `atomic.Bool` and `atomic.Int64`,
+rather than applying atomic functions to ordinary integer fields.
+The typed API makes it harder to accidentally access a field without synchronization.
+Do not add a wrapper dependency when the standard library covers the need.
 
 ```go
-type foo struct {
-  running int32  // atomic
+import "sync/atomic"
+
+type segmentStatistics struct {
+	obsoleteBytes atomic.Int64
 }
 
-func (f *foo) start() {
-  if atomic.SwapInt32(&f.running, 1) == 1 {
-     // already running…
-     return
-  }
-  // start the Foo
-}
-
-func (f *foo) isRunning() bool {
-  return f.running == 1  // race!
+func (statistics *segmentStatistics) accountObsolete(recordSize int64) {
+	statistics.obsoleteBytes.Add(recordSize)
 }
 ```
 
-</td><td>
-
-```go
-type foo struct {
-  running atomic.Bool
-}
-
-func (f *foo) start() {
-  if f.running.Swap(true) {
-     // already running…
-     return
-  }
-  // start the Foo
-}
-
-func (f *foo) isRunning() bool {
-  return f.running.Load()
-}
-```
-
-</td></tr>
-</tbody></table>
+Typed atomic values have usable zero values and must not be copied after first use.
+An atomic field does not protect surrounding state or a sequence of operations.
+Use a mutex when an invariant spans several fields or operations.
 
 ### Avoid Mutable Globals
 
@@ -1312,11 +1318,11 @@ This applies to function pointers as well as other kinds of values.
 ```go
 // sign.go
 
-var _timeNow = time.Now
+var timeNow = time.Now
 
-func sign(msg string) string {
-  now := _timeNow()
-  return signWithTime(msg, now)
+func sign(message string) string {
+	now := timeNow()
+	return signWithTime(message, now)
 }
 ```
 
@@ -1326,18 +1332,18 @@ func sign(msg string) string {
 // sign.go
 
 type signer struct {
-  now func() time.Time
+	now func() time.Time
 }
 
 func newSigner() *signer {
-  return &signer{
-    now: time.Now,
-  }
+	return &signer{
+		now: time.Now,
+	}
 }
 
-func (s *signer) Sign(msg string) string {
-  now := s.now()
-  return signWithTime(msg, now)
+func (currentSigner *signer) Sign(message string) string {
+	now := currentSigner.now()
+	return signWithTime(message, now)
 }
 ```
 
@@ -1348,13 +1354,13 @@ func (s *signer) Sign(msg string) string {
 // sign_test.go
 
 func TestSign(t *testing.T) {
-  oldTimeNow := _timeNow
-  _timeNow = func() time.Time {
-    return someFixedTime
-  }
-  defer func() { _timeNow = oldTimeNow }()
+	oldTimeNow := timeNow
+	timeNow = func() time.Time {
+		return someFixedTime
+	}
+	defer func() { timeNow = oldTimeNow }()
 
-  assert.Equal(t, want, sign(give))
+	assert.Equal(t, want, sign(give))
 }
 ```
 
@@ -1364,12 +1370,12 @@ func TestSign(t *testing.T) {
 // sign_test.go
 
 func TestSigner(t *testing.T) {
-  s := newSigner()
-  s.now = func() time.Time {
-    return someFixedTime
-  }
+	currentSigner := newSigner()
+	currentSigner.now = func() time.Time {
+		return someFixedTime
+	}
 
-  assert.Equal(t, want, s.Sign(give))
+	assert.Equal(t, want, currentSigner.Sign(give))
 }
 ```
 
@@ -1388,16 +1394,16 @@ Instead, hand-write only the methods to your concrete list that will delegate
 to the abstract list.
 
 ```go
-type AbstractList struct {}
+type AbstractList struct{}
 
 // Add adds an entity to the list.
-func (l *AbstractList) Add(e Entity) {
-  // ...
+func (currentList *AbstractList) Add(entity Entity) {
+	// ...
 }
 
 // Remove removes an entity from the list.
-func (l *AbstractList) Remove(e Entity) {
-  // ...
+func (currentList *AbstractList) Remove(entity Entity) {
+	// ...
 }
 ```
 
@@ -1409,7 +1415,7 @@ func (l *AbstractList) Remove(e Entity) {
 ```go
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  *AbstractList
+	*AbstractList
 }
 ```
 
@@ -1418,17 +1424,17 @@ type ConcreteList struct {
 ```go
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  list *AbstractList
+	list *AbstractList
 }
 
 // Add adds an entity to the list.
-func (l *ConcreteList) Add(e Entity) {
-  l.list.Add(e)
+func (currentList *ConcreteList) Add(entity Entity) {
+	currentList.list.Add(entity)
 }
 
 // Remove removes an entity from the list.
-func (l *ConcreteList) Remove(e Entity) {
-  l.list.Remove(e)
+func (currentList *ConcreteList) Remove(entity Entity) {
+	currentList.list.Remove(entity)
 }
 ```
 
@@ -1461,13 +1467,13 @@ leak the detail that the concrete lists use an abstract implementation.
 // AbstractList is a generalized implementation
 // for various kinds of lists of entities.
 type AbstractList interface {
-  Add(Entity)
-  Remove(Entity)
+	Add(Entity)
+	Remove(Entity)
 }
 
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  AbstractList
+	AbstractList
 }
 ```
 
@@ -1476,17 +1482,17 @@ type ConcreteList struct {
 ```go
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  list AbstractList
+	list AbstractList
 }
 
 // Add adds an entity to the list.
-func (l *ConcreteList) Add(e Entity) {
-  l.list.Add(e)
+func (currentList *ConcreteList) Add(entity Entity) {
+	currentList.list.Add(entity)
 }
 
 // Remove removes an entity from the list.
-func (l *ConcreteList) Remove(e Entity) {
-  l.list.Remove(e)
+func (currentList *ConcreteList) Remove(entity Entity) {
+	currentList.list.Remove(entity)
 }
 ```
 
@@ -1524,12 +1530,13 @@ worst case, such code may introduce latent, hard-to-grep bugs.
 
 ```go
 var error string
+
 // `error` shadows the builtin
 
 // or
 
 func handleErrorMessage(error string) {
-    // `error` shadows the builtin
+	// `error` shadows the builtin
 }
 ```
 
@@ -1537,12 +1544,13 @@ func handleErrorMessage(error string) {
 
 ```go
 var errorMessage string
+
 // `error` refers to the builtin
 
 // or
 
-func handleErrorMessage(msg string) {
-    // `error` refers to the builtin
+func handleErrorMessage(message string) {
+	// `error` refers to the builtin
 }
 ```
 
@@ -1551,24 +1559,24 @@ func handleErrorMessage(msg string) {
 
 ```go
 type Foo struct {
-    // While these fields technically don't
-    // constitute shadowing, grepping for
-    // `error` or `string` strings is now
-    // ambiguous.
-    error  error
-    string string
+	// While these fields technically don't
+	// constitute shadowing, grepping for
+	// `error` or `string` strings is now
+	// ambiguous.
+	error  error
+	string string
 }
 
-func (f Foo) Error() error {
-    // `error` and `f.error` are
-    // visually similar
-    return f.error
+func (result Foo) Error() error {
+	// `error` and `f.error` are
+	// visually similar
+	return result.error
 }
 
-func (f Foo) String() string {
-    // `string` and `f.string` are
-    // visually similar
-    return f.string
+func (result Foo) String() string {
+	// `string` and `f.string` are
+	// visually similar
+	return result.string
 }
 ```
 
@@ -1576,27 +1584,28 @@ func (f Foo) String() string {
 
 ```go
 type Foo struct {
-    // `error` and `string` strings are
-    // now unambiguous.
-    err error
-    str string
+	// `error` and `string` strings are
+	// now unambiguous.
+	operationError error
+	text           string
 }
 
-func (f Foo) Error() error {
-    return f.err
+func (result Foo) Error() error {
+	return result.operationError
 }
 
-func (f Foo) String() string {
-    return f.str
+func (result Foo) String() string {
+	return result.text
 }
 ```
 
 </td></tr>
 </tbody></table>
 
-Note that the compiler will not generate errors when using predeclared
-identifiers, but tools such as `go vet` should correctly point out these and
-other cases of shadowing.
+The compiler allows many forms of shadowing, and plain `go vet` does not
+check all of them.
+Use distinct names during review and, when useful, the `shadow` analyzer
+described in [Linting](#linting).
 
 ### Avoid `init()`
 
@@ -1626,33 +1635,33 @@ deterministic and not perform "init magic".
 
 ```go
 type Foo struct {
-    // ...
+	// ...
 }
 
-var _defaultFoo Foo
+var defaultFoo Foo
 
 func init() {
-    _defaultFoo = Foo{
-        // ...
-    }
+	defaultFoo = Foo{
+		// ...
+	}
 }
 ```
 
 </td><td>
 
 ```go
-var _defaultFoo = Foo{
-    // ...
+var defaultFoo = Foo{
+	// ...
 }
 
 // or, better, for testability:
 
-var _defaultFoo = defaultFoo()
+var defaultFoo = newDefaultFoo()
 
-func defaultFoo() Foo {
-    return Foo{
-        // ...
-    }
+func newDefaultFoo() Foo {
+	return Foo{
+		// ...
+	}
 }
 ```
 
@@ -1661,21 +1670,21 @@ func defaultFoo() Foo {
 
 ```go
 type Config struct {
-    // ...
+	// ...
 }
 
-var _config Config
+var config Config
 
 func init() {
-    // Bad: based on current directory
-    cwd, _ := os.Getwd()
+	// Bad: based on current directory
+	workingDirectory, _ := os.Getwd()
 
-    // Bad: I/O
-    raw, _ := os.ReadFile(
-        path.Join(cwd, "config", "config.yaml"),
-    )
+	// Bad: I/O
+	rawConfig, _ := os.ReadFile(
+		filepath.Join(workingDirectory, "config", "config.yaml"),
+	)
 
-    yaml.Unmarshal(raw, &_config)
+	yaml.Unmarshal(rawConfig, &config)
 }
 ```
 
@@ -1683,22 +1692,28 @@ func init() {
 
 ```go
 type Config struct {
-    // ...
+	// ...
 }
 
-func loadConfig() Config {
-    cwd, err := os.Getwd()
-    // handle err
+func loadConfig() (Config, error) {
+	workingDirectory, directoryError := os.Getwd()
+	if directoryError != nil {
+		return Config{}, fmt.Errorf("get working directory: %w", directoryError)
+	}
 
-    raw, err := os.ReadFile(
-        path.Join(cwd, "config", "config.yaml"),
-    )
-    // handle err
+	rawConfig, configReadError := os.ReadFile(
+		filepath.Join(workingDirectory, "config", "config.yaml"),
+	)
+	if configReadError != nil {
+		return Config{}, fmt.Errorf("read config: %w", configReadError)
+	}
 
-    var config Config
-    yaml.Unmarshal(raw, &config)
+	var config Config
+	if decodeError := yaml.Unmarshal(rawConfig, &config); decodeError != nil {
+		return Config{}, fmt.Errorf("decode config: %w", decodeError)
+	}
 
-    return config
+	return config, nil
 }
 ```
 
@@ -1728,22 +1743,22 @@ functions should return errors to signal failure.
 
 ```go
 func main() {
-  body := readFile(path)
-  fmt.Println(body)
+	body := readFile(path)
+	fmt.Println(body)
 }
 
 func readFile(path string) string {
-  f, err := os.Open(path)
-  if err != nil {
-    log.Fatal(err)
-  }
+	inputFile, openError := os.Open(path)
+	if openError != nil {
+		log.Fatal(openError)
+	}
 
-  b, err := io.ReadAll(f)
-  if err != nil {
-    log.Fatal(err)
-  }
+	contents, readError := io.ReadAll(inputFile)
+	if readError != nil {
+		log.Fatal(readError)
+	}
 
-  return string(b)
+	return string(contents)
 }
 ```
 
@@ -1751,25 +1766,25 @@ func readFile(path string) string {
 
 ```go
 func main() {
-  body, err := readFile(path)
-  if err != nil {
-    log.Fatal(err)
-  }
-  fmt.Println(body)
+	body, fileReadError := readFile(path)
+	if fileReadError != nil {
+		log.Fatal(fileReadError)
+	}
+	fmt.Println(body)
 }
 
 func readFile(path string) (string, error) {
-  f, err := os.Open(path)
-  if err != nil {
-    return "", err
-  }
+	inputFile, openError := os.Open(path)
+	if openError != nil {
+		return "", openError
+	}
 
-  b, err := io.ReadAll(f)
-  if err != nil {
-    return "", err
-  }
+	contents, readError := io.ReadAll(inputFile)
+	if readError != nil {
+		return "", readError
+	}
 
-  return string(b), nil
+	return string(contents), nil
 }
 ```
 
@@ -1805,27 +1820,27 @@ business logic into a separate, testable function.
 package main
 
 func main() {
-  args := os.Args[1:]
-  if len(args) != 1 {
-    log.Fatal("missing file")
-  }
-  name := args[0]
+	args := os.Args[1:]
+	if len(args) != 1 {
+		log.Fatal("missing file")
+	}
+	name := args[0]
 
-  f, err := os.Open(name)
-  if err != nil {
-    log.Fatal(err)
-  }
-  defer f.Close()
+	inputFile, openError := os.Open(name)
+	if openError != nil {
+		log.Fatal(openError)
+	}
+	defer inputFile.Close()
 
-  // If we call log.Fatal after this line,
-  // f.Close will not be called.
+	// If we call log.Fatal after this line,
+	// f.Close will not be called.
 
-  b, err := io.ReadAll(f)
-  if err != nil {
-    log.Fatal(err)
-  }
+	contents, readError := io.ReadAll(inputFile)
+	if readError != nil {
+		log.Fatal(readError)
+	}
 
-  // ...
+	// ...
 }
 ```
 
@@ -1835,30 +1850,30 @@ func main() {
 package main
 
 func main() {
-  if err := run(); err != nil {
-    log.Fatal(err)
-  }
+	if runError := run(); runError != nil {
+		log.Fatal(runError)
+	}
 }
 
 func run() error {
-  args := os.Args[1:]
-  if len(args) != 1 {
-    return errors.New("missing file")
-  }
-  name := args[0]
+	args := os.Args[1:]
+	if len(args) != 1 {
+		return errors.New("missing file")
+	}
+	name := args[0]
 
-  f, err := os.Open(name)
-  if err != nil {
-    return err
-  }
-  defer f.Close()
+	inputFile, openError := os.Open(name)
+	if openError != nil {
+		return openError
+	}
+	defer inputFile.Close()
 
-  b, err := io.ReadAll(f)
-  if err != nil {
-    return err
-  }
+	contents, readError := io.ReadAll(inputFile)
+	if readError != nil {
+		return readError
+	}
 
-  // ...
+	// ...
 }
 ```
 
@@ -1870,10 +1885,10 @@ The example above uses `log.Fatal`, but the guidance also applies to
 
 ```go
 func main() {
-  if err := run(); err != nil {
-    fmt.Fprintln(os.Stderr, err)
-    os.Exit(1)
-  }
+	if runError := run(); runError != nil {
+		fmt.Fprintln(os.Stderr, runError)
+		os.Exit(1)
+	}
 }
 ```
 
@@ -1884,11 +1899,11 @@ This allows unit tests to verify this behavior directly as well.
 
 ```go
 func main() {
-  os.Exit(run(args))
+	os.Exit(run())
 }
 
 func run() (exitCode int) {
-  // ...
+	// ...
 }
 ```
 
@@ -1918,13 +1933,13 @@ should be annotated with the relevant tag.
 
 ```go
 type Stock struct {
-  Price int
-  Name  string
+	Price int
+	Name  string
 }
 
-bytes, err := json.Marshal(Stock{
-  Price: 137,
-  Name:  "UBER",
+encodedStock, marshalError := json.Marshal(Stock{
+	Price: 137,
+	Name:  "UBER",
 })
 ```
 
@@ -1932,14 +1947,14 @@ bytes, err := json.Marshal(Stock{
 
 ```go
 type Stock struct {
-  Price int    `json:"price"`
-  Name  string `json:"name"`
-  // Safe to rename Name to Symbol.
+	Price int    `json:"price"`
+	Name  string `json:"name"`
+	// Safe to rename Name to Symbol.
 }
 
-bytes, err := json.Marshal(Stock{
-  Price: 137,
-  Name:  "UBER",
+encodedStock, marshalError := json.Marshal(Stock{
+	Price: 137,
+	Name:  "UBER",
 })
 ```
 
@@ -1965,8 +1980,9 @@ like preventing unused objects from being garbage collected
 and holding onto resources that are otherwise no longer used.
 
 Therefore, do not leak goroutines in production code.
-Use [go.uber.org/goleak](https://pkg.go.dev/go.uber.org/goleak)
-to test for goroutine leaks inside packages that may spawn goroutines.
+Test shutdown by signaling the goroutine and waiting for completion.
+A leak checker may supplement those tests when needed;
+it is not required as a new dependency for every worker.
 
 In general, every goroutine:
 
@@ -1985,10 +2001,10 @@ For example:
 
 ```go
 go func() {
-  for {
-    flush()
-    time.Sleep(delay)
-  }
+	for {
+		flush()
+		time.Sleep(delay)
+	}
 }()
 ```
 
@@ -1996,27 +2012,27 @@ go func() {
 
 ```go
 var (
-  stop = make(chan struct{}) // tells the goroutine to stop
-  done = make(chan struct{}) // tells us that the goroutine exited
+	stop = make(chan struct{}) // tells the goroutine to stop
+	done = make(chan struct{}) // tells us that the goroutine exited
 )
 go func() {
-  defer close(done)
+	defer close(done)
 
-  ticker := time.NewTicker(delay)
-  defer ticker.Stop()
-  for {
-    select {
-    case <-ticker.C:
-      flush()
-    case <-stop:
-      return
-    }
-  }
+	ticker := time.NewTicker(delay)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			flush()
+		case <-stop:
+			return
+		}
+	}
 }()
 
 // Elsewhere...
-close(stop)  // signal the goroutine to stop
-<-done       // and wait for it to exit
+close(stop) // signal the goroutine to stop
+<-done      // and wait for it to exit
 ```
 
 </td></tr>
@@ -2033,117 +2049,87 @@ and we can wait for it to exit with `<-done`.
 </td></tr>
 </tbody></table>
 
+Stop producers before closing a shared queue.
+Wait for workers without holding locks they need to finish.
+Document whether shutdown drains pending work and how background errors reach the caller.
+
 #### Wait for goroutines to exit
 
-Given a goroutine spawned by the system,
-there must be a way to wait for the goroutine to exit.
-There are two popular ways to do this:
+Every goroutine must have an owner that can wait for it to exit.
 
-- Use a `sync.WaitGroup` to wait for multiple goroutines to complete.
-  Do this if there are multiple goroutines that you want to wait for.
+##### Multiple Goroutines
 
-  ```go
-  var wg sync.WaitGroup
-  for i := 0; i < N; i++ {
-    wg.Go(...)
-  }
+Use a `sync.WaitGroup` when waiting for several goroutines.
 
-  // To wait for all to finish:
-  wg.Wait()
-  ```
+```go
+var workers sync.WaitGroup
+for workerIndex := 0; workerIndex < workerCount; workerIndex++ {
+	workers.Go(doWork)
+}
+workers.Wait()
+```
 
-- Add another `chan struct{}` that the goroutine closes when it's done.
-  Do this if there's only one goroutine.
+`WaitGroup.Go` requires Go 1.25 or later.
+On an older supported version, call `Add` before starting each goroutine
+and defer `Done` inside it.
 
-  ```go
-  done := make(chan struct{})
-  go func() {
-    defer close(done)
-    // ...
-  }()
+##### One Goroutine
 
-  // To wait for the goroutine to finish:
-  <-done
-  ```
+Use a completion channel that the goroutine closes when it is done.
+
+```go
+workerDone := make(chan struct{})
+go func() {
+	defer close(workerDone)
+	// ...
+}()
+<-workerDone
+```
+
+Signal cancellation before waiting, and do not hold a lock the worker needs to exit.
 
 #### No goroutines in `init()`
 
-`init()` functions should not spawn goroutines.
-See also [Avoid init()](#avoid-init).
-
-If a package has need of a background goroutine,
-it must expose an object that is responsible for managing a goroutine's
-lifetime.
-The object must provide a method (`Close`, `Stop`, `Shutdown`, etc)
-that signals the background goroutine to stop, and waits for it to exit.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Do not start background goroutines in `init()`.
+Expose an owner that starts them explicitly and provides a shutdown method
+that signals cancellation and waits for exit.
+See [Avoid init()](#avoid-init).
 
 ```go
-func init() {
-  go doWork()
+// Worker owns a background task. It must not be copied after first use.
+type Worker struct {
+	cancel context.CancelFunc
+	done   chan struct{}
 }
 
-func doWork() {
-  for {
-    // ...
-  }
+func NewWorker() *Worker {
+	workerContext, cancelWorker := context.WithCancel(context.Background())
+	currentWorker := &Worker{
+		cancel: cancelWorker,
+		done:   make(chan struct{}),
+	}
+	go currentWorker.doWork(workerContext)
+	return currentWorker
+}
+
+func (currentWorker *Worker) doWork(workerContext context.Context) {
+	defer close(currentWorker.done)
+	<-workerContext.Done()
+}
+
+// Shutdown stops the worker and waits for it to exit.
+// Repeated or concurrent calls are safe.
+func (currentWorker *Worker) Shutdown() {
+	currentWorker.cancel()
+	<-currentWorker.done
 }
 ```
 
-</td><td>
-
-```go
-type Worker struct{ /* ... */ }
-
-func NewWorker(...) *Worker {
-  w := &Worker{
-    stop: make(chan struct{}),
-    done: make(chan struct{}),
-    // ...
-  }
-  go w.doWork()
-  return w
-}
-
-func (w *Worker) doWork() {
-  defer close(w.done)
-  for {
-    // ...
-    case <-w.stop:
-      return
-  }
-}
-
-// Shutdown tells the worker to stop
-// and waits until it has finished.
-func (w *Worker) Shutdown() {
-  close(w.stop)
-  <-w.done
-}
-```
-
-</td></tr>
-<tr><td>
-
-Spawns a background goroutine unconditionally when the user exports this package.
-The user has no control over the goroutine or a means of stopping it.
-
-</td><td>
-
-Spawns the worker only if the user requests it.
-Provides a means of shutting down the worker so that the user can free up
-resources used by the worker.
-
-Note that you should use `WaitGroup`s if the worker manages multiple
-goroutines.
+The example waits for cancellation; a real worker should also select on its work
+source or pass the context to blocking operations so shutdown can complete.
+Document how work errors reach the owner.
+Use a `sync.WaitGroup` when waiting for multiple goroutines.
 See [Wait for goroutines to exit](#wait-for-goroutines-to-exit).
-
-</td></tr>
-</tbody></table>
 
 ## Performance
 
@@ -2161,7 +2147,7 @@ When converting primitives to/from strings, `strconv` is faster than
 
 ```go
 for i := 0; i < b.N; i++ {
-  s := fmt.Sprint(rand.Int())
+	s := fmt.Sprint(rand.Int())
 }
 ```
 
@@ -2169,7 +2155,7 @@ for i := 0; i < b.N; i++ {
 
 ```go
 for i := 0; i < b.N; i++ {
-  s := strconv.Itoa(rand.Int())
+	s := strconv.Itoa(rand.Int())
 }
 ```
 
@@ -2201,7 +2187,7 @@ conversion once and capture the result.
 
 ```go
 for i := 0; i < b.N; i++ {
-  w.Write([]byte("Hello world"))
+	w.Write([]byte("Hello world"))
 }
 ```
 
@@ -2210,7 +2196,7 @@ for i := 0; i < b.N; i++ {
 ```go
 data := []byte("Hello world")
 for i := 0; i < b.N; i++ {
-  w.Write(data)
+	w.Write(data)
 }
 ```
 
@@ -2264,7 +2250,7 @@ files, _ := os.ReadDir("./files")
 
 m := make(map[string]os.DirEntry)
 for _, f := range files {
-    m[f.Name()] = f
+	m[f.Name()] = f
 }
 ```
 
@@ -2276,7 +2262,7 @@ files, _ := os.ReadDir("./files")
 
 m := make(map[string]os.DirEntry, len(files))
 for _, f := range files {
-    m[f.Name()] = f
+	m[f.Name()] = f
 }
 ```
 
@@ -2316,10 +2302,10 @@ to hold additional elements).
 
 ```go
 for n := 0; n < b.N; n++ {
-  data := make([]int, 0)
-  for k := 0; k < size; k++{
-    data = append(data, k)
-  }
+	data := make([]int, 0)
+	for k := 0; k < size; k++ {
+		data = append(data, k)
+	}
 }
 ```
 
@@ -2327,10 +2313,10 @@ for n := 0; n < b.N; n++ {
 
 ```go
 for n := 0; n < b.N; n++ {
-  data := make([]int, 0, size)
-  for k := 0; k < size; k++{
-    data = append(data, k)
-  }
+	data := make([]int, 0, size)
+	for k := 0; k < size; k++ {
+		data = append(data, k)
+	}
 }
 ```
 
@@ -2352,15 +2338,99 @@ BenchmarkGood-4   100000000    0.21s
 
 ## Style
 
-### Avoid overly long lines
+### Formatting and Line Length
 
-Avoid lines of code that require readers to scroll horizontally
-or turn their heads too much.
+Use `gofmt` for Go code, including its tabs and alignment.
+Do not substitute a custom formatter or manual spacing.
+Format the Go examples in this guide the same way.
 
-We recommend a soft line length limit of **99 characters**.
-Authors should aim to wrap lines before hitting this limit,
-but it is not a hard limit.
-Code is allowed to exceed this limit.
+Aim for about **100 columns** when practical.
+Treat this as a readability preference, not a hard limit.
+Wrap long expressions and function signatures at natural boundaries,
+then run `gofmt` again.
+Do not shorten a useful name or make code harder to read just to fit the limit.
+
+### Use Descriptive Names and Avoid Shadowing
+
+Choose names that clearly convey purpose at their use sites.
+Prefer names such as `directoryPath`, `recordOffset`, and `previousEntry`.
+Apply this to parameters, fields, receivers, and test cases as well as local variables.
+For example, use `currentStore` for a store receiver and `testCase` for a test case.
+Familiar Go names such as `ctx` for a context and `t` for `*testing.T` are fine
+when their meaning is already clear.
+
+If a name becomes too long or convoluted, simplify it and add a comment explaining
+the meaning that the shorter name leaves implicit.
+
+#### Avoid Variable Shadowing
+
+Do not reuse an outer variable's name in a nested scope.
+Use distinct names for different values and operations instead of relying on scope
+to distinguish them.
+This includes receivers, parameters, named results, and package-level values.
+
+<table>
+<thead><tr><th>Bad</th><th>Good</th></tr></thead>
+<tbody>
+<tr><td>
+
+```go
+record, err := readRecord()
+if err != nil {
+	return err
+}
+if err := validateRecord(record); err != nil {
+	return err
+}
+```
+
+</td><td>
+
+```go
+currentRecord, recordReadError := readRecord()
+if recordReadError != nil {
+	return recordReadError
+}
+if validationError := validateRecord(currentRecord); validationError != nil {
+	return validationError
+}
+```
+
+</td></tr>
+</tbody></table>
+
+Reducing variable scope does not justify shadowing.
+See [Reduce Scope of Variables](#reduce-scope-of-variables) and [Error Naming](#error-naming).
+
+### Document Contracts and Ownership
+
+Explain contracts and reasons that are not apparent from the code alone.
+Keep these comments near the declarations or operations they describe.
+
+- Document what a public function accepts, returns, and requires from its caller.
+- State whether slice and map arguments are retained, copied, or borrowed during a call,
+  and whether returned data belongs to the caller.
+- Describe resource ownership, whether a zero value is usable, and whether a type
+  may be copied after first use.
+- Explain which locks guard shared fields and which locks an internal helper requires.
+  Document lock ordering when operations need multiple locks.
+- State how background goroutines stop and how shutdown waits for them.
+- For persistence APIs, describe durability and the possible outcomes of write or sync errors,
+  including whether callers must reopen the store.
+
+```go
+// Store owns one database directory and its open segment files.
+// Obtain a Store with Open; it must not be copied after first use.
+type Store struct {
+	// Serializes appends, syncing, and index publication in append order.
+	writeMutex sync.Mutex
+	writeError error // Guarded by writeMutex; a failed write requires reopening.
+}
+```
+
+Explain algorithmic decisions inside function bodies, especially ordering constraints
+and concurrency guarantees.
+Do not narrate obvious assignments or add comments merely to reach a quota.
 
 ### Be Consistent
 
@@ -2400,8 +2470,8 @@ import "b"
 
 ```go
 import (
-  "a"
-  "b"
+	"a"
+	"b"
 )
 ```
 
@@ -2420,12 +2490,8 @@ This also applies to constants, variables, and type declarations.
 const a = 1
 const b = 2
 
-
-
 var a = 1
 var b = 2
-
-
 
 type Area float64
 type Volume float64
@@ -2435,18 +2501,18 @@ type Volume float64
 
 ```go
 const (
-  a = 1
-  b = 2
+	a = 1
+	b = 2
 )
 
 var (
-  a = 1
-  b = 2
+	a = 1
+	b = 2
 )
 
 type (
-  Area float64
-  Volume float64
+	Area   float64
+	Volume float64
 )
 ```
 
@@ -2464,10 +2530,10 @@ Only group related declarations. Do not group declarations that are unrelated.
 type Operation int
 
 const (
-  Add Operation = iota + 1
-  Subtract
-  Multiply
-  EnvVar = "MY_ENV"
+	Add Operation = iota + 1
+	Subtract
+	Multiply
+	EnvVar = "MY_ENV"
 )
 ```
 
@@ -2477,9 +2543,9 @@ const (
 type Operation int
 
 const (
-  Add Operation = iota + 1
-  Subtract
-  Multiply
+	Add Operation = iota + 1
+	Subtract
+	Multiply
 )
 
 const EnvVar = "MY_ENV"
@@ -2498,11 +2564,11 @@ inside of functions.
 
 ```go
 func f() string {
-  red := color.New(0xff0000)
-  green := color.New(0x00ff00)
-  blue := color.New(0x0000ff)
+	red := color.New(0xff0000)
+	green := color.New(0x00ff00)
+	blue := color.New(0x0000ff)
 
-  // ...
+	// ...
 }
 ```
 
@@ -2510,13 +2576,13 @@ func f() string {
 
 ```go
 func f() string {
-  var (
-    red   = color.New(0xff0000)
-    green = color.New(0x00ff00)
-    blue  = color.New(0x0000ff)
-  )
+	var (
+		red   = color.New(0xff0000)
+		green = color.New(0x00ff00)
+		blue  = color.New(0x0000ff)
+	)
 
-  // ...
+	// ...
 }
 ```
 
@@ -2533,28 +2599,28 @@ declared together even if they are unrelated.
 <tr><td>
 
 ```go
-func (c *client) request() {
-  caller := c.name
-  format := "json"
-  timeout := 5*time.Second
-  var err error
+func (currentClient *client) request() {
+	caller := currentClient.name
+	format := "json"
+	timeout := 5 * time.Second
+	var requestError error
 
-  // ...
+	// ...
 }
 ```
 
 </td><td>
 
 ```go
-func (c *client) request() {
-  var (
-    caller  = c.name
-    format  = "json"
-    timeout = 5*time.Second
-    err error
-  )
+func (currentClient *client) request() {
+	var (
+		caller       = currentClient.name
+		format       = "json"
+		timeout      = 5 * time.Second
+		requestError error
+	)
 
-  // ...
+	// ...
 }
 ```
 
@@ -2577,10 +2643,10 @@ This is the grouping applied by goimports by default.
 
 ```go
 import (
-  "fmt"
-  "os"
-  "go.uber.org/atomic"
-  "golang.org/x/sync/errgroup"
+	"fmt"
+	"example.com/project/store"
+	"golang.org/x/sync/errgroup"
+	"os"
 )
 ```
 
@@ -2588,11 +2654,11 @@ import (
 
 ```go
 import (
-  "fmt"
-  "os"
+	"fmt"
+	"os"
 
-  "go.uber.org/atomic"
-  "golang.org/x/sync/errgroup"
+	"example.com/project/store"
+	"golang.org/x/sync/errgroup"
 )
 ```
 
@@ -2626,10 +2692,10 @@ element of the import path.
 
 ```go
 import (
-  "net/http"
+	"net/http"
 
-  client "example.com/client-go"
-  trace "example.com/trace/v2"
+	client "example.com/client-go"
+	trace "example.com/trace/v2"
 )
 ```
 
@@ -2643,11 +2709,11 @@ direct conflict between imports.
 
 ```go
 import (
-  "fmt"
-  "os"
-  runtimetrace "runtime/trace"
+	"fmt"
+	"os"
+	runtimetrace "runtime/trace"
 
-  nettrace "golang.net/x/trace"
+	nettrace "golang.net/x/trace"
 )
 ```
 
@@ -2655,11 +2721,11 @@ import (
 
 ```go
 import (
-  "fmt"
-  "os"
-  "runtime/trace"
+	"fmt"
+	"os"
+	"runtime/trace"
 
-  nettrace "golang.net/x/trace"
+	nettrace "golang.net/x/trace"
 )
 ```
 
@@ -2710,7 +2776,7 @@ func newSomething() *something {
     return &something{}
 }
 
-func (s *something) Cost() {
+func (s *something) Cost() int {
   return calcCost(s.weights)
 }
 
@@ -2734,34 +2800,34 @@ of code that is nested multiple levels.
 <tr><td>
 
 ```go
-for _, v := range data {
-  if v.F1 == 1 {
-    v = process(v)
-    if err := v.Call(); err == nil {
-      v.Send()
-    } else {
-      return err
-    }
-  } else {
-    log.Printf("Invalid v: %v", v)
-  }
+for _, entry := range data {
+	if entry.status == 1 {
+		entry = process(entry)
+		if callError := entry.Call(); callError == nil {
+			entry.Send()
+		} else {
+			return callError
+		}
+	} else {
+		log.Printf("Invalid v: %v", entry)
+	}
 }
 ```
 
 </td><td>
 
 ```go
-for _, v := range data {
-  if v.F1 != 1 {
-    log.Printf("Invalid v: %v", v)
-    continue
-  }
+for _, entry := range data {
+	if entry.status != 1 {
+		log.Printf("Invalid v: %v", entry)
+		continue
+	}
 
-  v = process(v)
-  if err := v.Call(); err != nil {
-    return err
-  }
-  v.Send()
+	entry = process(entry)
+	if callError := entry.Call(); callError != nil {
+		return callError
+	}
+	entry.Send()
 }
 ```
 
@@ -2781,9 +2847,9 @@ single if.
 ```go
 var a int
 if b {
-  a = 100
+	a = 100
 } else {
-  a = 10
+	a = 10
 }
 ```
 
@@ -2792,7 +2858,7 @@ if b {
 ```go
 a := 10
 if b {
-  a = 100
+	a = 100
 }
 ```
 
@@ -2810,7 +2876,7 @@ unless it is not the same type as the expression.
 <tr><td>
 
 ```go
-var _s string = F()
+var defaultName string = F()
 
 func F() string { return "A" }
 ```
@@ -2818,7 +2884,8 @@ func F() string { return "A" }
 </td><td>
 
 ```go
-var _s = F()
+var defaultName = F()
+
 // Since F already states that it returns a string, we don't need to specify
 // the type again.
 
@@ -2838,60 +2905,34 @@ func (myError) Error() string { return "error" }
 
 func F() myError { return myError{} }
 
-var _e error = F()
+var defaultError error = F()
+
 // F returns an object of type myError but we want error.
 ```
 
-### Prefix Unexported Globals with _
+### Name Package-Level Values Clearly
 
-Prefix unexported top-level `var`s and `const`s with `_` to make it clear when
-they are used that they are global symbols.
-
-Rationale: Top-level variables and constants have a package scope. Using a
-generic name makes it easy to accidentally use the wrong value in a different
-file.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Use descriptive MixedCaps names for package-level variables and constants.
+Do not prefix names with an underscore just to identify package scope.
+An initial capital letter controls whether a name is exported, as usual in Go.
 
 ```go
-// foo.go
-
 const (
-  defaultPort = 8080
-  defaultUser = "user"
+	recordHeaderSize = 17
+	maxRecordSize    = 64 << 20
 )
 
-// bar.go
-
-func Bar() {
-  defaultPort := 9090
-  ...
-  fmt.Println("Default port", defaultPort)
-
-  // We will not see a compile error if the first line of
-  // Bar() is deleted.
-}
+var recordCRCTable = crc32.MakeTable(crc32.Castagnoli)
 ```
 
-</td><td>
+Do not shadow these names inside functions.
+Choose a distinct name such as `configuredSegmentSize` for a local configuration value.
+Keep values local unless they are shared or belong to the package's contract;
+see [Reduce Scope of Variables](#reduce-scope-of-variables).
 
-```go
-// foo.go
-
-const (
-  _defaultPort = 8080
-  _defaultUser = "user"
-)
-```
-
-</td></tr>
-</tbody></table>
-
-**Exception**: Unexported error values may use the prefix `err` without the underscore.
-See [Error Naming](#error-naming).
+Sentinel errors retain the `Err` or `err` prefix; see [Error Naming](#error-naming).
+The blank identifier `_` retains its usual uses, including discarding results
+and checking interface compliance.
 
 ### Embedding in Structs
 
@@ -2905,19 +2946,19 @@ fields.
 <tr><td>
 
 ```go
-type Client struct {
-  version int
-  http.Client
+type client struct {
+	version int
+	http.Client
 }
 ```
 
 </td><td>
 
 ```go
-type Client struct {
-  http.Client
+type client struct {
+	http.Client
 
-  version int
+	version int
 }
 ```
 
@@ -2959,12 +3000,12 @@ instead.
 
 ```go
 type A struct {
-    // Bad: A.Lock() and A.Unlock() are
-    //      now available, provide no
-    //      functional benefit, and allow
-    //      users to control details about
-    //      the internals of A.
-    sync.Mutex
+	// Bad: A.Lock() and A.Unlock() are
+	//      now available, provide no
+	//      functional benefit, and allow
+	//      users to control details about
+	//      the internals of A.
+	sync.Mutex
 }
 ```
 
@@ -2972,18 +3013,19 @@ type A struct {
 
 ```go
 type countingWriteCloser struct {
-    // Good: Write() is provided at this
-    //       outer layer for a specific
-    //       purpose, and delegates work
-    //       to the inner type's Write().
-    io.WriteCloser
+	// Good: Write() is provided at this
+	//       outer layer for a specific
+	//       purpose, and delegates work
+	//       to the inner type's Write().
+	io.WriteCloser
 
-    count int
+	count int
 }
 
-func (w *countingWriteCloser) Write(bs []byte) (int, error) {
-    w.count += len(bs)
-    return w.WriteCloser.Write(bs)
+func (currentWriter *countingWriteCloser) Write(data []byte) (int, error) {
+	bytesWritten, writeError := currentWriter.WriteCloser.Write(data)
+	currentWriter.count += bytesWritten
+	return bytesWritten, writeError
 }
 ```
 
@@ -2991,37 +3033,38 @@ func (w *countingWriteCloser) Write(bs []byte) (int, error) {
 <tr><td>
 
 ```go
-type Book struct {
-    // Bad: pointer changes zero value usefulness
-    io.ReadWriter
+type book struct {
+	// Bad: the embedded interface is nil in the zero value.
+	io.ReadWriter
 
-    // other fields
+	// other fields
 }
 
 // later
 
-var b Book
-b.Read(...)  // panic: nil pointer
-b.String()   // panic: nil pointer
-b.Write(...) // panic: nil pointer
+var currentBook book
+data := make([]byte, 1)
+currentBook.Read(data)  // panic: nil interface
+currentBook.Write(data) // panic: nil interface
 ```
 
 </td><td>
 
 ```go
-type Book struct {
-    // Good: has useful zero value
-    bytes.Buffer
+type book struct {
+	// Good: has useful zero value
+	bytes.Buffer
 
-    // other fields
+	// other fields
 }
 
 // later
 
-var b Book
-b.Read(...)  // ok
-b.String()   // ok
-b.Write(...) // ok
+var currentBook book
+data := make([]byte, 1)
+currentBook.Read(data)  // ok
+currentBook.String()    // ok
+currentBook.Write(data) // ok
 ```
 
 </td></tr>
@@ -3029,10 +3072,10 @@ b.Write(...) // ok
 
 ```go
 type Client struct {
-    sync.Mutex
-    sync.WaitGroup
-    bytes.Buffer
-    url.URL
+	sync.Mutex
+	sync.WaitGroup
+	bytes.Buffer
+	url.URL
 }
 ```
 
@@ -3040,10 +3083,10 @@ type Client struct {
 
 ```go
 type Client struct {
-    mtx sync.Mutex
-    wg  sync.WaitGroup
-    buf bytes.Buffer
-    url url.URL
+	requestMutex sync.Mutex
+	workers      sync.WaitGroup
+	buffer       bytes.Buffer
+	endpointURL  url.URL
 }
 ```
 
@@ -3061,13 +3104,13 @@ some value explicitly.
 <tr><td>
 
 ```go
-var s = "foo"
+var message = "foo"
 ```
 
 </td><td>
 
 ```go
-s := "foo"
+message := "foo"
 ```
 
 </td></tr>
@@ -3083,12 +3126,12 @@ keyword is used. [Declaring Empty Slices](https://go.dev/wiki/CodeReviewComments
 
 ```go
 func f(list []int) {
-  filtered := []int{}
-  for _, v := range list {
-    if v > 10 {
-      filtered = append(filtered, v)
-    }
-  }
+	filtered := []int{}
+	for _, value := range list {
+		if value > 10 {
+			filtered = append(filtered, value)
+		}
+	}
 }
 ```
 
@@ -3096,12 +3139,12 @@ func f(list []int) {
 
 ```go
 func f(list []int) {
-  var filtered []int
-  for _, v := range list {
-    if v > 10 {
-      filtered = append(filtered, v)
-    }
-  }
+	var filtered []int
+	for _, value := range list {
+		if value > 10 {
+			filtered = append(filtered, value)
+		}
+	}
 }
 ```
 
@@ -3110,95 +3153,98 @@ func f(list []int) {
 
 ### nil is a valid slice
 
-`nil` is a valid slice of length 0. This means that,
+`nil` is a valid slice of length 0.
 
-- You should not return a slice of length zero explicitly. Return `nil`
-  instead.
+#### Returning Empty Slices
 
-  <table>
-  <thead><tr><th>Bad</th><th>Good</th></tr></thead>
-  <tbody>
-  <tr><td>
+Return `nil` rather than allocating an empty slice.
 
-  ```go
-  if x == "" {
-    return []int{}
-  }
-  ```
+<table>
+<thead><tr><th>Bad</th><th>Good</th></tr></thead>
+<tbody>
+<tr><td>
 
-  </td><td>
+```go
+if x == "" {
+	return []int{}
+}
+```
 
-  ```go
-  if x == "" {
-    return nil
-  }
-  ```
+</td><td>
 
-  </td></tr>
-  </tbody></table>
+```go
+if x == "" {
+	return nil
+}
+```
 
-- To check if a slice is empty, always use `len(s) == 0`. Do not check for
-  `nil`.
+</td></tr>
+</tbody></table>
 
-  <table>
-  <thead><tr><th>Bad</th><th>Good</th></tr></thead>
-  <tbody>
-  <tr><td>
+#### Checking Emptiness
 
-  ```go
-  func isEmpty(s []string) bool {
-    return s == nil
-  }
-  ```
+Check `len(values) == 0`, not whether a slice is `nil`.
 
-  </td><td>
+<table>
+<thead><tr><th>Bad</th><th>Good</th></tr></thead>
+<tbody>
+<tr><td>
 
-  ```go
-  func isEmpty(s []string) bool {
-    return len(s) == 0
-  }
-  ```
+```go
+func isEmpty(values []string) bool {
+	return values == nil
+}
+```
 
-  </td></tr>
-  </tbody></table>
+</td><td>
 
-- The zero value (a slice declared with `var`) is usable immediately without
-  `make()`.
+```go
+func isEmpty(values []string) bool {
+	return len(values) == 0
+}
+```
 
-  <table>
-  <thead><tr><th>Bad</th><th>Good</th></tr></thead>
-  <tbody>
-  <tr><td>
+</td></tr>
+</tbody></table>
 
-  ```go
-  nums := []int{}
-  // or, nums := make([]int)
+#### Declaring Empty Slices
 
-  if add1 {
-    nums = append(nums, 1)
-  }
+The zero value is ready for appending without an initial allocation.
 
-  if add2 {
-    nums = append(nums, 2)
-  }
-  ```
+<table>
+<thead><tr><th>Bad</th><th>Good</th></tr></thead>
+<tbody>
+<tr><td>
 
-  </td><td>
+```go
+numbers := []int{}
+// or, numbers := make([]int)
 
-  ```go
-  var nums []int
+if add1 {
+	numbers = append(numbers, 1)
+}
 
-  if add1 {
-    nums = append(nums, 1)
-  }
+if add2 {
+	numbers = append(numbers, 2)
+}
+```
 
-  if add2 {
-    nums = append(nums, 2)
-  }
-  ```
+</td><td>
 
-  </td></tr>
-  </tbody></table>
+```go
+var numbers []int
+
+if add1 {
+	numbers = append(numbers, 1)
+}
+
+if add2 {
+	numbers = append(numbers, 2)
+}
+```
+
+</td></tr>
+</tbody></table>
 
 Remember that, while it is a valid slice, a nil slice is not equivalent to an
 allocated slice of length 0 - one is nil and the other is not - and the two may
@@ -3206,106 +3252,43 @@ be treated differently in different situations (such as serialization).
 
 ### Reduce Scope of Variables
 
-Where possible, reduce scope of variables and constants. Do not reduce the scope if it
-conflicts with [Reduce Nesting](#reduce-nesting).
+Keep variables and constants close to the code that uses them.
+Do not reduce scope at the expense of [avoiding shadowing](#use-descriptive-names-and-avoid-shadowing)
+or [reducing nesting](#reduce-nesting).
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+If an operation only returns an error used in the condition and its body,
+declare the error in the `if` statement:
 
 ```go
-err := os.WriteFile(name, data, 0644)
-if err != nil {
- return err
+if writeError := os.WriteFile(filePath, data, 0644); writeError != nil {
+	return writeError
 }
 ```
 
-</td><td>
+Keep a result outside the `if` when later code needs it.
+Name each error after its operation:
 
 ```go
-if err := os.WriteFile(name, data, 0644); err != nil {
- return err
+data, readError := os.ReadFile(filePath)
+if readError != nil {
+	return readError
 }
-```
-
-</td></tr>
-</tbody></table>
-
-If you need a result of a function call outside of the if, then you should not
-try to reduce the scope.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-if data, err := os.ReadFile(name); err == nil {
-  err = cfg.Decode(data)
-  if err != nil {
-    return err
-  }
-
-  fmt.Println(cfg)
-  return nil
-} else {
-  return err
+if decodeError := config.Decode(data); decodeError != nil {
+	return decodeError
 }
-```
-
-</td><td>
-
-```go
-data, err := os.ReadFile(name)
-if err != nil {
-   return err
-}
-
-if err := cfg.Decode(data); err != nil {
-  return err
-}
-
-fmt.Println(cfg)
+fmt.Println(config)
 return nil
 ```
 
-</td></tr>
-</tbody></table>
-
-Constants do not need to be global unless they are used in multiple functions or files
-or are part of an external contract of the package.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Constants do not need package scope unless they are shared across functions
+or belong to the package's contract:
 
 ```go
-const (
-  _defaultPort = 8080
-  _defaultUser = "user"
-)
-
-func Bar() {
-  fmt.Println("Default port", _defaultPort)
+func printDefaultPort() {
+	const defaultPort = 8080
+	fmt.Println("Default port", defaultPort)
 }
 ```
-
-</td><td>
-
-```go
-func Bar() {
-  const (
-    defaultPort = 8080
-    defaultUser = "user"
-  )
-  fmt.Println("Default port", defaultPort)
-}
-```
-
-</td></tr>
-</tbody></table>
 
 ### Avoid Naked Parameters
 
@@ -3342,16 +3325,16 @@ parameter in the future.
 type Region int
 
 const (
-  UnknownRegion Region = iota
-  Local
+	UnknownRegion Region = iota
+	Local
 )
 
 type Status int
 
 const (
-  StatusReady Status = iota + 1
-  StatusDone
-  // Maybe we will have a StatusInProgress in the future.
+	StatusReady Status = iota + 1
+	StatusDone
+	// Maybe we will have a StatusInProgress in the future.
 )
 
 func printInfo(name string, region Region, status Status)
@@ -3375,7 +3358,7 @@ wantError := "unknown name:\"test\""
 </td><td>
 
 ```go
-wantError := `unknown error:"test"`
+wantError := `unknown name:"test"`
 ```
 
 </td></tr>
@@ -3401,9 +3384,9 @@ k := User{"John", "Doe", true}
 
 ```go
 k := User{
-    FirstName: "John",
-    LastName: "Doe",
-    Admin: true,
+	FirstName: "John",
+	LastName:  "Doe",
+	Admin:     true,
 }
 ```
 
@@ -3414,12 +3397,12 @@ Exception: Field names *may* be omitted in test tables when there are 3 or
 fewer fields.
 
 ```go
-tests := []struct{
-  op Operation
-  want string
+tests := []struct {
+	op   Operation
+	want string
 }{
-  {Add, "add"},
-  {Subtract, "subtract"},
+	{Add, "add"},
+	{Subtract, "subtract"},
 }
 ```
 
@@ -3436,10 +3419,10 @@ values automatically.
 
 ```go
 user := User{
-  FirstName: "John",
-  LastName: "Doe",
-  MiddleName: "",
-  Admin: false,
+	FirstName:  "John",
+	LastName:   "Doe",
+	MiddleName: "",
+	Admin:      false,
 }
 ```
 
@@ -3447,8 +3430,8 @@ user := User{
 
 ```go
 user := User{
-  FirstName: "John",
-  LastName: "Doe",
+	FirstName: "John",
+	LastName:  "Doe",
 }
 ```
 
@@ -3463,12 +3446,12 @@ test cases in [Test Tables](#test-tables) can benefit from names of fields
 even when they are zero-valued.
 
 ```go
-tests := []struct{
-  give string
-  want int
+tests := []struct {
+	give string
+	want int
 }{
-  {give: "0", want: 0},
-  // ...
+	{give: "0", want: 0},
+	// ...
 }
 ```
 
@@ -3542,10 +3525,10 @@ hints later if available.
 
 ```go
 var (
-  // m1 is safe to read and write;
-  // m2 will panic on writes.
-  m1 = map[T1]T2{}
-  m2 map[T1]T2
+	// m1 is safe to read and write;
+	// m2 will panic on writes.
+	m1 = map[T1]T2{}
+	m2 map[T1]T2
 )
 ```
 
@@ -3553,10 +3536,10 @@ var (
 
 ```go
 var (
-  // m1 is safe to read and write;
-  // m2 will panic on writes.
-  m1 = make(map[T1]T2)
-  m2 map[T1]T2
+	// m1 is safe to read and write;
+	// m2 will panic on writes.
+	m1 = make(map[T1]T2)
+	m2 map[T1]T2
 )
 ```
 
@@ -3596,9 +3579,9 @@ m[k3] = v3
 
 ```go
 m := map[T1]T2{
-  k1: v1,
-  k2: v2,
-  k3: v3,
+	k1: v1,
+	k2: v2,
+	k3: v3,
 }
 ```
 
@@ -3659,449 +3642,144 @@ See also [go vet: Printf family check](https://kuzminva.wordpress.com/2017/11/07
 
 ### Test Tables
 
-Table-driven tests with [subtests](https://go.dev/blog/subtests) can be a helpful pattern for writing tests
-to avoid duplicating code when the core test logic is repetitive.
+Use table-driven tests with [subtests](https://go.dev/blog/subtests) when several cases share the same test logic.
+Prefer a direct test when a table adds indirection without reducing repetition.
+The standard `testing` package is sufficient for straightforward assertions.
 
-If a system under test needs to be tested against *multiple conditions* where
-certain parts of the inputs and outputs change, a table-driven test should
-be used to reduce redundancy and improve readability.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Use descriptive names such as `testCases` and `testCase`.
+Give each case a useful name and label inputs and expected outputs clearly.
 
 ```go
-// func TestSplitHostPort(t *testing.T)
+func TestSplitHostPort(t *testing.T) {
+	testCases := []struct {
+		name     string
+		address  string
+		wantHost string
+		wantPort string
+	}{
+		{
+			name:     "numeric port",
+			address:  "192.0.2.0:8000",
+			wantHost: "192.0.2.0",
+			wantPort: "8000",
+		},
+		{
+			name:     "empty host",
+			address:  ":8000",
+			wantHost: "",
+			wantPort: "8000",
+		},
+	}
 
-host, port, err := net.SplitHostPort("192.0.2.0:8000")
-require.NoError(t, err)
-assert.Equal(t, "192.0.2.0", host)
-assert.Equal(t, "8000", port)
-
-host, port, err = net.SplitHostPort("192.0.2.0:http")
-require.NoError(t, err)
-assert.Equal(t, "192.0.2.0", host)
-assert.Equal(t, "http", port)
-
-host, port, err = net.SplitHostPort(":8000")
-require.NoError(t, err)
-assert.Equal(t, "", host)
-assert.Equal(t, "8000", port)
-
-host, port, err = net.SplitHostPort("1:8")
-require.NoError(t, err)
-assert.Equal(t, "1", host)
-assert.Equal(t, "8", port)
-```
-
-</td><td>
-
-```go
-// func TestSplitHostPort(t *testing.T)
-
-tests := []struct{
-  give     string
-  wantHost string
-  wantPort string
-}{
-  {
-    give:     "192.0.2.0:8000",
-    wantHost: "192.0.2.0",
-    wantPort: "8000",
-  },
-  {
-    give:     "192.0.2.0:http",
-    wantHost: "192.0.2.0",
-    wantPort: "http",
-  },
-  {
-    give:     ":8000",
-    wantHost: "",
-    wantPort: "8000",
-  },
-  {
-    give:     "1:8",
-    wantHost: "1",
-    wantPort: "8",
-  },
-}
-
-for _, tt := range tests {
-  t.Run(tt.give, func(t *testing.T) {
-    host, port, err := net.SplitHostPort(tt.give)
-    require.NoError(t, err)
-    assert.Equal(t, tt.wantHost, host)
-    assert.Equal(t, tt.wantPort, port)
-  })
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(subtest *testing.T) {
+			host, port, splitError := net.SplitHostPort(testCase.address)
+			if splitError != nil {
+				subtest.Fatal(splitError)
+			}
+			if host != testCase.wantHost || port != testCase.wantPort {
+				subtest.Fatalf("SplitHostPort(%q) = (%q, %q), want (%q, %q)",
+					testCase.address, host, port, testCase.wantHost, testCase.wantPort)
+			}
+		})
+	}
 }
 ```
 
-</td></tr>
-</tbody></table>
-
-Test tables make it easier to add context to error messages, reduce duplicate
-logic, and add new test cases.
-
-We follow the convention that the slice of structs is referred to as `tests`
-and each test case `tt`. Further, we encourage explicating the input and output
-values for each test case with `give` and `want` prefixes.
-
-```go
-tests := []struct{
-  give     string
-  wantHost string
-  wantPort string
-}{
-  // ...
-}
-
-for _, tt := range tests {
-  // ...
-}
-```
+Name nested test parameters `subtest` or another distinct name instead of shadowing `t`.
 
 #### Avoid Unnecessary Complexity in Table Tests
 
-Table tests can be difficult to read and maintain if the subtests contain conditional
-assertions or other branching logic. Table tests should **NOT** be used whenever
-there needs to be complex or conditional logic inside subtests (i.e. complex logic inside the `for` loop).
+A table should make related cases easier to compare.
+If each case needs different setup functions, mock expectations, or conditional
+assertions, separate tests may be clearer.
 
-Large, complex table tests harm readability and maintainability because test readers may
-have difficulty debugging test failures that occur.
+- Focus on the behavior under test and assert only relevant outcomes.
+- Keep each field useful across the cases in its table.
+- Avoid assertions that depend on unrelated global state or environment details.
+- Keep the shared body straightforward; a simple success/error branch is fine.
 
-Table tests like this should be split into either multiple test tables or multiple
-individual `Test...` functions.
-
-Some ideals to aim for are:
-
-* Focus on the narrowest unit of behavior
-* Minimize "test depth", and avoid conditional assertions (see below)
-* Ensure that all table fields are used in all tests
-* Ensure that all test logic runs for all table cases
-
-In this context, "test depth" means "within a given test, the number of
-successive assertions that require previous assertions to hold" (similar
-to cyclomatic complexity).
-Having "shallower" tests means that there are fewer relationships between
-assertions and, more importantly, that those assertions are less likely
-to be conditional by default.
-
-Concretely, table tests can become confusing and difficult to read if they use multiple branching
-pathways (e.g. `shouldError`, `expectCall`, etc.), use many `if` statements for
-specific mock expectations (e.g. `shouldCallFoo`), or place functions inside the
-table (e.g. `setupMocks func(*FooMock)`).
-
-However, when testing behavior that only
-changes based on changed input, it may be preferable to group similar cases
-together in a table test to better illustrate how behavior changes across all inputs,
-rather than splitting otherwise comparable units into separate tests
-and making them harder to compare and contrast.
-
-If the test body is short and straightforward,
-it's acceptable to have a single branching pathway for success versus failure cases
-with a table field like `shouldErr` to specify error expectations.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-func TestComplicatedTable(t *testing.T) {
-  tests := []struct {
-    give          string
-    want          string
-    wantErr       error
-    shouldCallX   bool
-    shouldCallY   bool
-    giveXResponse string
-    giveXErr      error
-    giveYResponse string
-    giveYErr      error
-  }{
-    // ...
-  }
-
-  for _, tt := range tests {
-    t.Run(tt.give, func(t *testing.T) {
-      // setup mocks
-      ctrl := gomock.NewController(t)
-      xMock := xmock.NewMockX(ctrl)
-      if tt.shouldCallX {
-        xMock.EXPECT().Call().Return(
-          tt.giveXResponse, tt.giveXErr,
-        )
-      }
-      yMock := ymock.NewMockY(ctrl)
-      if tt.shouldCallY {
-        yMock.EXPECT().Call().Return(
-          tt.giveYResponse, tt.giveYErr,
-        )
-      }
-
-      got, err := DoComplexThing(tt.give, xMock, yMock)
-
-      // verify results
-      if tt.wantErr != nil {
-        require.EqualError(t, err, tt.wantErr)
-        return
-      }
-      require.NoError(t, err)
-      assert.Equal(t, want, got)
-    })
-  }
-}
-```
-
-</td><td>
-
-```go
-func TestShouldCallX(t *testing.T) {
-  // setup mocks
-  ctrl := gomock.NewController(t)
-  xMock := xmock.NewMockX(ctrl)
-  xMock.EXPECT().Call().Return("XResponse", nil)
-
-  yMock := ymock.NewMockY(ctrl)
-
-  got, err := DoComplexThing("inputX", xMock, yMock)
-
-  require.NoError(t, err)
-  assert.Equal(t, "want", got)
-}
-
-func TestShouldCallYAndFail(t *testing.T) {
-  // setup mocks
-  ctrl := gomock.NewController(t)
-  xMock := xmock.NewMockX(ctrl)
-
-  yMock := ymock.NewMockY(ctrl)
-  yMock.EXPECT().Call().Return("YResponse", nil)
-
-  _, err := DoComplexThing("inputY", xMock, yMock)
-  assert.EqualError(t, err, "Y failed")
-}
-```
-</td></tr>
-</tbody></table>
-
-This complexity makes it more difficult to change, understand, and prove the
-correctness of the test.
-
-While there are no strict guidelines, readability and maintainability should
-always be top-of-mind when deciding between Table Tests versus separate tests
-for multiple inputs/outputs to a system.
+Test observable behavior and failure outcomes rather than mirroring implementation steps.
 
 #### Parallel Tests
 
-Parallel tests, like some specialized loops (for example, those that spawn
-goroutines or capture references as part of the loop body),
-must take care to explicitly assign loop variables within the loop's scope to
-ensure that they hold the expected values.
+Use `t.Parallel()` only when cases can run independently.
+Check shared state and cleanup behavior before enabling it.
+
+For packages using Go 1.22 or later language semantics, range variables declared
+with `:=` are distinct for each iteration.
+Do not add a shadowing assignment such as `testCase := testCase`.
 
 ```go
-tests := []struct{
-  give string
-  // ...
-}{
-  // ...
-}
-
-for _, tt := range tests {
-  t.Run(tt.give, func(t *testing.T) {
-    t.Parallel()
-    // ...
-  })
+for _, testCase := range testCases {
+	t.Run(testCase.name, func(subtest *testing.T) {
+		subtest.Parallel()
+		// Use testCase without mutating shared state.
+	})
 }
 ```
 
-In the example above, we must declare a `tt` variable scoped to the loop
-iteration because of the use of `t.Parallel()` below.
-If we do not do that, most or all tests will receive an unexpected value for
-`tt`, or a value that changes as they're running.
+For an older supported Go version that needs an explicit closure copy,
+use a distinct name such as `currentTestCase := testCase` and capture that name.
+The per-iteration guarantee does not apply when a loop assigns to an existing
+variable with `=` instead of declaring it with `:=`.
 
-<!-- TODO: Explain how to use _test packages. -->
+### Prefer Options Structs
 
-### Functional Options
-
-Functional options is a pattern in which you declare an opaque `Option` type
-that records information in some internal struct. You accept a variadic number
-of these options and act upon the full information recorded by the options on
-the internal struct.
-
-Use this pattern for optional arguments in constructors and other public APIs
-that you foresee needing to expand, especially if you already have three or
-more arguments on those functions.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Prefer a simple options struct for configuration, including public API boundaries.
+Pass it by value when practical so that applying defaults does not mutate the caller's options.
+Document defaults and valid ranges at the field declarations.
+Validate configuration before acquiring resources or starting goroutines.
 
 ```go
-// package db
+// Options configures a store. Zero values select defaults.
+type Options struct {
+	// MaxSegmentSize is the target segment size in bytes.
+	// Zero selects 256 MiB; negative values are invalid.
+	MaxSegmentSize int64
+}
 
-func Open(
-  addr string,
-  cache bool,
-  logger *zap.Logger
-) (*Connection, error) {
-  // ...
+func Open(directoryPath string, options Options) (*Store, error) {
+	if options.MaxSegmentSize < 0 {
+		return nil, errors.New("maximum segment size must not be negative")
+	}
+	if options.MaxSegmentSize == 0 {
+		options.MaxSegmentSize = 256 << 20
+	}
+	return openStore(directoryPath, options)
 }
 ```
 
-</td><td>
+Callers can use `Options{}` for defaults or specify individual fields by name.
+Document whether options retain references to slices, maps, or pointers;
+copying an options struct does not copy those referenced values.
 
-```go
-// package db
+#### When Functional Options Help
 
-type Option interface {
-  // ...
-}
-
-func WithCache(c bool) Option {
-  // ...
-}
-
-func WithLogger(log *zap.Logger) Option {
-  // ...
-}
-
-// Open creates a connection.
-func Open(
-  addr string,
-  opts ...Option,
-) (*Connection, error) {
-  // ...
-}
-```
-
-</td></tr>
-<tr><td>
-
-The cache and logger parameters must always be provided, even if the user
-wants to use the default.
-
-```go
-db.Open(addr, db.DefaultCache, zap.NewNop())
-db.Open(addr, db.DefaultCache, log)
-db.Open(addr, false /* cache */, zap.NewNop())
-db.Open(addr, false /* cache */, log)
-```
-
-</td><td>
-
-Options are provided only if needed.
-
-```go
-db.Open(addr)
-db.Open(addr, db.WithLogger(log))
-db.Open(addr, db.WithCache(false))
-db.Open(
-  addr,
-  db.WithCache(false),
-  db.WithLogger(log),
-)
-```
-
-</td></tr>
-</tbody></table>
-
-Our suggested way of implementing this pattern is with an `Option` interface
-that holds an unexported method, recording options on an unexported `options`
-struct.
-
-```go
-type options struct {
-  cache  bool
-  logger *zap.Logger
-}
-
-type Option interface {
-  apply(*options)
-}
-
-type cacheOption bool
-
-func (c cacheOption) apply(opts *options) {
-  opts.cache = bool(c)
-}
-
-func WithCache(c bool) Option {
-  return cacheOption(c)
-}
-
-type loggerOption struct {
-  Log *zap.Logger
-}
-
-func (l loggerOption) apply(opts *options) {
-  opts.logger = l.Log
-}
-
-func WithLogger(log *zap.Logger) Option {
-  return loggerOption{Log: log}
-}
-
-// Open creates a connection.
-func Open(
-  addr string,
-  opts ...Option,
-) (*Connection, error) {
-  options := options{
-    cache:  defaultCache,
-    logger: zap.NewNop(),
-  }
-
-  for _, o := range opts {
-    o.apply(&options)
-  }
-
-  // ...
-}
-```
-
-Note that there's a method of implementing this pattern with closures but we
-believe that the pattern above provides more flexibility for authors and is
-easier to debug and test for users. In particular, it allows options to be
-compared against each other in tests and mocks, versus closures where this is
-impossible. Further, it lets options implement other interfaces, including
-`fmt.Stringer` which allows for user-readable string representations of the
-options.
-
-See also,
-
-- [Self-referential functions and the design of options](https://commandcenter.blogspot.com/2014/01/self-referential-functions-and-design.html)
-- [Functional options for friendly APIs](https://dave.cheney.net/2014/10/17/functional-options-for-friendly-apis)
-
-<!-- TODO: replace this with parameter structs and functional options, when to
-use one vs other -->
+Functional options are an alternative when a concrete API requirement makes them
+clearer than a struct, or when extending an API that already uses them.
+Do not introduce an `Option` interface, wrapper types, or `With...` functions
+merely because more settings might be added later.
 
 ## Linting
 
-More importantly than any "blessed" set of linters, lint consistently across a
-codebase.
+Use `gofmt` for formatting and `go vet` for common mistakes.
+Run the repository's existing checks consistently.
+`goimports` may also manage imports while preserving standard Go formatting.
 
-We recommend using the following linters at a minimum, because we feel that they
-help to catch the most common issues and also establish a high bar for code
-quality without being unnecessarily prescriptive:
+Additional useful tools include:
 
-- [errcheck](https://github.com/kisielk/errcheck) to ensure that errors are handled
-- [goimports](https://pkg.go.dev/golang.org/x/tools/cmd/goimports) to format code and manage imports
-- [revive](https://github.com/mgechev/revive) to point out common style mistakes
-- [govet](https://pkg.go.dev/cmd/vet) to analyze code for common mistakes
-- [staticcheck](https://staticcheck.dev) to do various static analysis checks
+- [errcheck](https://github.com/kisielk/errcheck) for unchecked errors, especially write, sync, and close errors.
+- [staticcheck](https://staticcheck.dev) for additional static analysis.
+- [revive](https://github.com/mgechev/revive) for selected style checks that agree with this guide.
+- [shadow](https://pkg.go.dev/golang.org/x/tools/go/analysis/passes/shadow/cmd/shadow) for detecting variable shadowing; plain `go vet` does not enable this check.
 
-  > **Note**: [revive](https://github.com/mgechev/revive) is the modern, faster successor to the now-deprecated [golint](https://github.com/golang/lint).
+These tools assist review; they do not replace checking contracts and concurrency behavior.
+Keep line length advisory and do not enable rules that demand generic error names.
+Configure checks to match the Go version supported by the repository.
 
 ### Lint Runners
 
-We recommend [golangci-lint](https://github.com/golangci/golangci-lint) as the go-to lint runner for Go code, largely due
-to its performance in larger codebases and ability to configure and use many
-canonical linters at once. This repo has an example [.golangci.yml](https://github.com/uber-go/guide/blob/master/.golangci.yml) config file
-with recommended linters and settings.
-
-golangci-lint has [various linters](https://golangci-lint.run/usage/linters/) available for use. The above linters are
-recommended as a base set, and we encourage teams to add any additional linters
-that make sense for their projects.
+A runner such as [golangci-lint](https://golangci-lint.run/) can collect checks when the repository needs it.
+Prefer an existing setup over introducing another runner.
+Choose checks for issues that matter to the project rather than enabling every rule.

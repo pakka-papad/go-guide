@@ -1,7 +1,11 @@
 # Copy Slices and Maps at Boundaries
 
-Slices and maps contain pointers to the underlying data so be wary of scenarios
-when they need to be copied.
+Slices and maps refer to shared underlying data.
+Document whether a boundary retains, copies, or borrows that data.
+Copy retained data when later caller mutations must not affect it.
+A synchronous operation may borrow data for the duration of the call
+if its contract requires the caller not to mutate it during that call.
+Do not add a redundant copy when the operation already creates its own representation.
 
 ## Receiving Slices and Maps
 
@@ -15,14 +19,14 @@ if you store a reference to it.
 <td>
 
 ```go
-func (d *Driver) SetTrips(trips []Trip) {
-  d.trips = trips
+func (currentDriver *Driver) SetTrips(trips []Trip) {
+  currentDriver.trips = trips
 }
 
 trips := ...
-d1.SetTrips(trips)
+driver.SetTrips(trips)
 
-// Did you mean to modify d1.trips?
+// Did you mean to modify driver.trips?
 trips[0] = ...
 ```
 
@@ -30,15 +34,15 @@ trips[0] = ...
 <td>
 
 ```go
-func (d *Driver) SetTrips(trips []Trip) {
-  d.trips = make([]Trip, len(trips))
-  copy(d.trips, trips)
+func (currentDriver *Driver) SetTrips(trips []Trip) {
+  currentDriver.trips = make([]Trip, len(trips))
+  copy(currentDriver.trips, trips)
 }
 
 trips := ...
-d1.SetTrips(trips)
+driver.SetTrips(trips)
 
-// We can now modify trips[0] without affecting d1.trips.
+// We can now modify trips[0] without affecting driver.trips.
 trips[0] = ...
 ```
 
@@ -60,16 +64,16 @@ state.
 
 ```go
 type Stats struct {
-  mu sync.Mutex
+  countersMutex sync.Mutex
   counters map[string]int
 }
 
 // Snapshot returns the current stats.
-func (s *Stats) Snapshot() map[string]int {
-  s.mu.Lock()
-  defer s.mu.Unlock()
+func (currentStats *Stats) Snapshot() map[string]int {
+  currentStats.countersMutex.Lock()
+  defer currentStats.countersMutex.Unlock()
 
-  return s.counters
+  return currentStats.counters
 }
 
 // snapshot is no longer protected by the mutex, so any
@@ -81,17 +85,17 @@ snapshot := stats.Snapshot()
 
 ```go
 type Stats struct {
-  mu sync.Mutex
+  countersMutex sync.Mutex
   counters map[string]int
 }
 
-func (s *Stats) Snapshot() map[string]int {
-  s.mu.Lock()
-  defer s.mu.Unlock()
+func (currentStats *Stats) Snapshot() map[string]int {
+  currentStats.countersMutex.Lock()
+  defer currentStats.countersMutex.Unlock()
 
-  result := make(map[string]int, len(s.counters))
-  for k, v := range s.counters {
-    result[k] = v
+  result := make(map[string]int, len(currentStats.counters))
+  for key, value := range currentStats.counters {
+    result[key] = value
   }
   return result
 }
@@ -104,3 +108,6 @@ snapshot := stats.Snapshot()
 </tbody></table>
 
 
+Copies made by `maps.Clone` and `slices.Clone` are shallow.
+Referenced slices, maps, and pointers inside elements remain shared.
+Document whether a shallow copy meets the ownership contract.

@@ -10,16 +10,16 @@ Instead, hand-write only the methods to your concrete list that will delegate
 to the abstract list.
 
 ```go
-type AbstractList struct {}
+type AbstractList struct{}
 
 // Add adds an entity to the list.
-func (l *AbstractList) Add(e Entity) {
-  // ...
+func (currentList *AbstractList) Add(entity Entity) {
+	// ...
 }
 
 // Remove removes an entity from the list.
-func (l *AbstractList) Remove(e Entity) {
-  // ...
+func (currentList *AbstractList) Remove(entity Entity) {
+	// ...
 }
 ```
 
@@ -31,7 +31,7 @@ func (l *AbstractList) Remove(e Entity) {
 ```go
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  *AbstractList
+	*AbstractList
 }
 ```
 
@@ -40,17 +40,17 @@ type ConcreteList struct {
 ```go
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  list *AbstractList
+	list *AbstractList
 }
 
 // Add adds an entity to the list.
-func (l *ConcreteList) Add(e Entity) {
-  l.list.Add(e)
+func (currentList *ConcreteList) Add(entity Entity) {
+	currentList.list.Add(entity)
 }
 
 // Remove removes an entity from the list.
-func (l *ConcreteList) Remove(e Entity) {
-  l.list.Remove(e)
+func (currentList *ConcreteList) Remove(entity Entity) {
+	currentList.list.Remove(entity)
 }
 ```
 
@@ -85,13 +85,13 @@ leak the detail that the concrete lists use an abstract implementation.
 // AbstractList is a generalized implementation
 // for various kinds of lists of entities.
 type AbstractList interface {
-  Add(Entity)
-  Remove(Entity)
+	Add(Entity)
+	Remove(Entity)
 }
 
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  AbstractList
+	AbstractList
 }
 ```
 
@@ -100,17 +100,17 @@ type ConcreteList struct {
 ```go
 // ConcreteList is a list of entities.
 type ConcreteList struct {
-  list AbstractList
+	list AbstractList
 }
 
 // Add adds an entity to the list.
-func (l *ConcreteList) Add(e Entity) {
-  l.list.Add(e)
+func (currentList *ConcreteList) Add(entity Entity) {
+	currentList.list.Add(entity)
 }
 
 // Remove removes an entity from the list.
-func (l *ConcreteList) Remove(e Entity) {
-  l.list.Remove(e)
+func (currentList *ConcreteList) Remove(entity Entity) {
+	currentList.list.Remove(entity)
 }
 ```
 

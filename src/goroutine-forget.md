@@ -10,8 +10,9 @@ like preventing unused objects from being garbage collected
 and holding onto resources that are otherwise no longer used.
 
 Therefore, do not leak goroutines in production code.
-Use [go.uber.org/goleak](https://pkg.go.dev/go.uber.org/goleak)
-to test for goroutine leaks inside packages that may spawn goroutines.
+Test shutdown by signaling the goroutine and waiting for completion.
+A leak checker may supplement those tests when needed;
+it is not required as a new dependency for every worker.
 
 In general, every goroutine:
 
@@ -30,10 +31,10 @@ For example:
 
 ```go
 go func() {
-  for {
-    flush()
-    time.Sleep(delay)
-  }
+	for {
+		flush()
+		time.Sleep(delay)
+	}
 }()
 ```
 
@@ -41,27 +42,27 @@ go func() {
 
 ```go
 var (
-  stop = make(chan struct{}) // tells the goroutine to stop
-  done = make(chan struct{}) // tells us that the goroutine exited
+	stop = make(chan struct{}) // tells the goroutine to stop
+	done = make(chan struct{}) // tells us that the goroutine exited
 )
 go func() {
-  defer close(done)
+	defer close(done)
 
-  ticker := time.NewTicker(delay)
-  defer ticker.Stop()
-  for {
-    select {
-    case <-ticker.C:
-      flush()
-    case <-stop:
-      return
-    }
-  }
+	ticker := time.NewTicker(delay)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			flush()
+		case <-stop:
+			return
+		}
+	}
 }()
 
 // Elsewhere...
-close(stop)  // signal the goroutine to stop
-<-done       // and wait for it to exit
+close(stop) // signal the goroutine to stop
+<-done      // and wait for it to exit
 ```
 
 </td></tr>
@@ -77,3 +78,7 @@ and we can wait for it to exit with `<-done`.
 
 </td></tr>
 </tbody></table>
+
+Stop producers before closing a shared queue.
+Wait for workers without holding locks they need to finish.
+Document whether shutdown drains pending work and how background errors reach the caller.

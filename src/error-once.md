@@ -35,11 +35,11 @@ Doing so makes a lot of noise in the application logs for little value.
 </td><td>
 
 ```go
-u, err := getUser(id)
-if err != nil {
-  // BAD: See description
-  log.Printf("Could not get user %q: %v", id, err)
-  return err
+user, userLookupError := getUser(userID)
+if userLookupError != nil {
+	// BAD: See description
+	log.Printf("Could not get user %q: %v", userID, userLookupError)
+	return userLookupError
 }
 ```
 
@@ -55,9 +55,9 @@ if relevant.
 </td><td>
 
 ```go
-u, err := getUser(id)
-if err != nil {
-  return fmt.Errorf("get user %q: %w", id, err)
+user, userLookupError := getUser(userID)
+if userLookupError != nil {
+	return fmt.Errorf("get user %q: %w", userID, userLookupError)
 }
 ```
 
@@ -73,10 +73,10 @@ by recovering from it.
 </td><td>
 
 ```go
-if err := emitMetrics(); err != nil {
-  // Failure to write metrics should not
-  // break the application.
-  log.Printf("Could not emit metrics: %v", err)
+if metricsError := emitMetrics(); metricsError != nil {
+	// Failure to write metrics should not
+	// break the application.
+	log.Printf("Could not emit metrics: %v", metricsError)
 }
 
 ```
@@ -96,14 +96,14 @@ Callers further up the stack will handle other errors.
 </td><td>
 
 ```go
-tz, err := getUserTimeZone(id)
-if err != nil {
-  if errors.Is(err, ErrUserNotFound) {
-    // User doesn't exist. Use UTC.
-    tz = time.UTC
-  } else {
-    return fmt.Errorf("get user %q: %w", id, err)
-  }
+timeZone, timeZoneError := getUserTimeZone(userID)
+if timeZoneError != nil {
+	if errors.Is(timeZoneError, ErrUserNotFound) {
+		// User doesn't exist. Use UTC.
+		timeZone = time.UTC
+	} else {
+		return fmt.Errorf("get user %q: %w", userID, timeZoneError)
+	}
 }
 ```
 

@@ -9,13 +9,13 @@ some value explicitly.
 <tr><td>
 
 ```go
-var s = "foo"
+var message = "foo"
 ```
 
 </td><td>
 
 ```go
-s := "foo"
+message := "foo"
 ```
 
 </td></tr>
@@ -33,12 +33,12 @@ keyword is used. [Declaring Empty Slices], for example.
 
 ```go
 func f(list []int) {
-  filtered := []int{}
-  for _, v := range list {
-    if v > 10 {
-      filtered = append(filtered, v)
-    }
-  }
+	filtered := []int{}
+	for _, value := range list {
+		if value > 10 {
+			filtered = append(filtered, value)
+		}
+	}
 }
 ```
 
@@ -46,12 +46,12 @@ func f(list []int) {
 
 ```go
 func f(list []int) {
-  var filtered []int
-  for _, v := range list {
-    if v > 10 {
-      filtered = append(filtered, v)
-    }
-  }
+	var filtered []int
+	for _, value := range list {
+		if value > 10 {
+			filtered = append(filtered, value)
+		}
+	}
 }
 ```
 

@@ -9,7 +9,7 @@ unless it is not the same type as the expression.
 <tr><td>
 
 ```go
-var _s string = F()
+var defaultName string = F()
 
 func F() string { return "A" }
 ```
@@ -17,7 +17,8 @@ func F() string { return "A" }
 </td><td>
 
 ```go
-var _s = F()
+var defaultName = F()
+
 // Since F already states that it returns a string, we don't need to specify
 // the type again.
 
@@ -37,6 +38,7 @@ func (myError) Error() string { return "error" }
 
 func F() myError { return myError{} }
 
-var _e error = F()
+var defaultError error = F()
+
 // F returns an object of type myError but we want error.
 ```

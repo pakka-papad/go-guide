@@ -1,4 +1,4 @@
-# Uber Go Style Guide
+# Go Style Guide
 
 - [Introduction](intro.md)
 - Guidelines
@@ -8,7 +8,7 @@
   - [Zero-value Mutexes are Valid](mutex-zero-value.md)
   - [Copy Slices and Maps at Boundaries](container-copy.md)
   - [Defer to Clean Up](defer-clean.md)
-  - [Channel Size is One or None](channel-size.md)
+  - [Choose Channel Capacity Deliberately](channel-size.md)
   - [Start Enums at One](enum-start.md)
   - [Use `"time"` to handle time](time.md)
   - Errors
@@ -18,7 +18,7 @@
     - [Handle Errors Once](error-once.md)
   - [Handle Type Assertion Failures](type-assert.md)
   - [Don't Panic](panic.md)
-  - [Use go.uber.org/atomic](atomic.md)
+  - [Use Standard-Library Typed Atomics](atomic.md)
   - [Avoid Mutable Globals](global-mut.md)
   - [Avoid Embedding Types in Public Structs](embed-public.md)
   - [Avoid Using Built-In Names](builtin-name.md)
@@ -34,7 +34,9 @@
   - [Avoid repeated string-to-byte conversions](string-byte-slice.md)
   - [Prefer Specifying Container Capacity](container-capacity.md)
 - Style
-  - [Avoid overly long lines](line-length.md)
+  - [Formatting and Line Length](line-length.md)
+  - [Use Descriptive Names and Avoid Shadowing](name-descriptive.md)
+  - [Document Contracts and Ownership](contract.md)
   - [Be Consistent](consistency.md)
   - [Group Similar Declarations](decl-group.md)
   - [Import Group Ordering](import-group.md)
@@ -45,7 +47,7 @@
   - [Reduce Nesting](nest-less.md)
   - [Unnecessary Else](else-unnecessary.md)
   - [Top-level Variable Declarations](global-decl.md)
-  - [Prefix Unexported Globals with _](global-name.md)
+  - [Name Package-Level Values Clearly](global-name.md)
   - [Embedding in Structs](struct-embed.md)
   - [Local Variable Declarations](var-decl.md)
   - [nil is a valid slice](slice-nil.md)
@@ -62,5 +64,5 @@
   - [Naming Printf-style Functions](printf-name.md)
 - Patterns
   - [Test Tables](test-table.md)
-  - [Functional Options](functional-option.md)
+  - [Prefer Options Structs](functional-option.md)
 - [Linting](lint.md)

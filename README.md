@@ -1,13 +1,17 @@
-This repository holds the [Uber Go Style Guide](style.md), which documents
-patterns and conventions used in Go code at Uber.
+# Go Style Guide
+
+This guide adapts the [Uber Go Style Guide](https://github.com/uber-go/guide)
 
 ## Style Guide
 
-See [Uber Go Style Guide](style.md) for the style guide.
+See the [Go Style Guide](style.md) for the full guide.
+Edit `src/` and run `make` to regenerate `style.md`.
+Run `make lint` to check that the generated guide is up to date.
 
-## Translations
+## Upstream Translations
 
-We are aware of the following translations of this guide by the Go community.
+These community translations cover the upstream Uber guide.
+They do not necessarily include the changes in this fork.
 
 - **中文翻译** (Chinese): [xxjwxc/uber_go_guide_cn](https://github.com/xxjwxc/uber_go_guide_cn)
 - **繁體中文** （Traditional Chinese）：[ianchen0119/uber_go_guide_tw](https://github.com/ianchen0119/uber_go_guide_tw)
@@ -26,5 +30,3 @@ We are aware of the following translations of this guide by the Go community.
 - **Tiếng việt** (Vietnamese): [nc-minh/uber-go-guide-vi](https://github.com/nc-minh/uber-go-guide-vi)
 - **العربية** (Arabic): [anqorithm/uber-go-guide-ar](https://github.com/anqorithm/uber-go-guide-ar)
 - **Bahasa Indonesia** (Indonesian): [stanleydv12/uber-go-guide-id](https://github.com/stanleydv12/uber-go-guide-id)
-
-If you have a translation, feel free to submit a PR adding it to the list.

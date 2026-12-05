@@ -11,15 +11,15 @@ type. Therefore, always use the "comma ok" idiom.
 <tr><td>
 
 ```go
-t := i.(string)
+text := value.(string)
 ```
 
 </td><td>
 
 ```go
-t, ok := i.(string)
+text, ok := value.(string)
 if !ok {
-  // handle the error gracefully
+	// handle the error gracefully
 }
 ```
 

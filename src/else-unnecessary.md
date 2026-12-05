@@ -11,9 +11,9 @@ single if.
 ```go
 var a int
 if b {
-  a = 100
+	a = 100
 } else {
-  a = 10
+	a = 10
 }
 ```
 
@@ -22,7 +22,7 @@ if b {
 ```go
 a := 10
 if b {
-  a = 100
+	a = 100
 }
 ```
 

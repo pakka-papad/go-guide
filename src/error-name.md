@@ -2,23 +2,23 @@
 
 For error values stored as global variables,
 use the prefix `Err` or `err` depending on whether they're exported.
-This guidance supersedes the [Prefix Unexported Globals with _](global-name.md).
+Do not add a leading underscore; see [Name Package-Level Values Clearly](global-name.md).
 
 ```go
 var (
-  // The following two errors are exported
-  // so that users of this package can match them
-  // with errors.Is.
+	// The following two errors are exported
+	// so that users of this package can match them
+	// with errors.Is.
 
-  ErrBrokenLink = errors.New("link is broken")
-  ErrCouldNotOpen = errors.New("could not open")
+	ErrBrokenLink   = errors.New("link is broken")
+	ErrCouldNotOpen = errors.New("could not open")
 
-  // This error is not exported because
-  // we don't want to make it part of our public API.
-  // We may still use it inside the package
-  // with errors.Is.
+	// This error is not exported because
+	// we don't want to make it part of our public API.
+	// We may still use it inside the package
+	// with errors.Is.
 
-  errNotFound = errors.New("not found")
+	errNotFound = errors.New("not found")
 )
 ```
 
@@ -30,11 +30,11 @@ For custom error types, use the suffix `Error` instead.
 // with errors.As.
 
 type NotFoundError struct {
-  File string
+	File string
 }
 
-func (e *NotFoundError) Error() string {
-  return fmt.Sprintf("file %q not found", e.File)
+func (currentError *NotFoundError) Error() string {
+	return fmt.Sprintf("file %q not found", currentError.File)
 }
 
 // And this error is not exported because
@@ -43,10 +43,33 @@ func (e *NotFoundError) Error() string {
 // with errors.As.
 
 type resolveError struct {
-  Path string
+	Path string
 }
 
-func (e *resolveError) Error() string {
-  return fmt.Sprintf("resolve %q", e.Path)
+func (currentError *resolveError) Error() string {
+	return fmt.Sprintf("resolve %q", currentError.Path)
 }
 ```
+
+## Local Error Variables
+
+Name local errors after the failed operation, with an `Error` suffix.
+Use `openError`, `statError`, `recordReadError`, or `directorySyncError`
+instead of a generic `err`.
+Use distinct names for different operations and avoid shadowing an existing error,
+including a named return value.
+
+```go
+segmentFile, openError := os.Open(segmentPath)
+if openError != nil {
+	return openError
+}
+fileInfo, statError := segmentFile.Stat()
+if statError != nil {
+	return errors.Join(statError, segmentFile.Close())
+}
+// Use fileInfo and close segmentFile when its owner is done with it.
+```
+
+The `Err`/`err` prefix convention applies to package-level sentinel errors,
+not to local operation errors.

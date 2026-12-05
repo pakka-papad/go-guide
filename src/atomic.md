@@ -1,57 +1,24 @@
-# Use go.uber.org/atomic
+# Use Standard-Library Typed Atomics
 
-Atomic operations with the [sync/atomic] package operate on the raw types
-(`int32`, `int64`, etc.) so it is easy to forget to use the atomic operation to
-read or modify the variables.
+Use the typed values in [`sync/atomic`], such as `atomic.Bool` and `atomic.Int64`,
+rather than applying atomic functions to ordinary integer fields.
+The typed API makes it harder to accidentally access a field without synchronization.
+Do not add a wrapper dependency when the standard library covers the need.
 
-[go.uber.org/atomic] adds type safety to these operations by hiding the
-underlying type. Additionally, it includes a convenient `atomic.Bool` type.
-
-  [go.uber.org/atomic]: https://pkg.go.dev/go.uber.org/atomic
-  [sync/atomic]: https://pkg.go.dev/sync/atomic
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+  [`sync/atomic`]: https://pkg.go.dev/sync/atomic
 
 ```go
-type foo struct {
-  running int32  // atomic
+import "sync/atomic"
+
+type segmentStatistics struct {
+	obsoleteBytes atomic.Int64
 }
 
-func (f *foo) start() {
-  if atomic.SwapInt32(&f.running, 1) == 1 {
-     // already running…
-     return
-  }
-  // start the Foo
-}
-
-func (f *foo) isRunning() bool {
-  return f.running == 1  // race!
+func (statistics *segmentStatistics) accountObsolete(recordSize int64) {
+	statistics.obsoleteBytes.Add(recordSize)
 }
 ```
 
-</td><td>
-
-```go
-type foo struct {
-  running atomic.Bool
-}
-
-func (f *foo) start() {
-  if f.running.Swap(true) {
-     // already running…
-     return
-  }
-  // start the Foo
-}
-
-func (f *foo) isRunning() bool {
-  return f.running.Load()
-}
-```
-
-</td></tr>
-</tbody></table>
+Typed atomic values have usable zero values and must not be copied after first use.
+An atomic field does not protect surrounding state or a sequence of operations.
+Use a mutex when an invariant spans several fields or operations.

@@ -45,7 +45,7 @@ func Open() error {
 
 // package bar
 
-if err := foo.Open(); err != nil {
+if openError := foo.Open(); openError != nil {
   // Can't handle the error.
   panic("unknown error")
 }
@@ -64,8 +64,8 @@ func Open() error {
 
 // package bar
 
-if err := foo.Open(); err != nil {
-  if errors.Is(err, foo.ErrCouldNotOpen) {
+if openError := foo.Open(); openError != nil {
+  if errors.Is(openError, foo.ErrCouldNotOpen) {
     // handle the error
   } else {
     panic("unknown error")
@@ -88,13 +88,13 @@ and a custom `error` if the caller does need to match it.
 ```go
 // package foo
 
-func Open(file string) error {
-  return fmt.Errorf("file %q not found", file)
+func Open(filePath string) error {
+  return fmt.Errorf("file %q not found", filePath)
 }
 
 // package bar
 
-if err := foo.Open("testfile.txt"); err != nil {
+if openError := foo.Open("testfile.txt"); openError != nil {
   // Can't handle the error.
   panic("unknown error")
 }
@@ -109,20 +109,20 @@ type NotFoundError struct {
   File string
 }
 
-func (e *NotFoundError) Error() string {
-  return fmt.Sprintf("file %q not found", e.File)
+func (notFoundError *NotFoundError) Error() string {
+  return fmt.Sprintf("file %q not found", notFoundError.File)
 }
 
-func Open(file string) error {
-  return &NotFoundError{File: file}
+func Open(filePath string) error {
+  return &NotFoundError{File: filePath}
 }
 
 
 // package bar
 
-if err := foo.Open("testfile.txt"); err != nil {
-  var notFound *NotFoundError
-  if errors.As(err, &notFound) {
+if openError := foo.Open("testfile.txt"); openError != nil {
+  var notFound *foo.NotFoundError
+  if errors.As(openError, &notFound) {
     // handle the error
   } else {
     panic("unknown error")

@@ -26,33 +26,33 @@ deterministic and not perform "init magic".
 
 ```go
 type Foo struct {
-    // ...
+	// ...
 }
 
-var _defaultFoo Foo
+var defaultFoo Foo
 
 func init() {
-    _defaultFoo = Foo{
-        // ...
-    }
+	defaultFoo = Foo{
+		// ...
+	}
 }
 ```
 
 </td><td>
 
 ```go
-var _defaultFoo = Foo{
-    // ...
+var defaultFoo = Foo{
+	// ...
 }
 
 // or, better, for testability:
 
-var _defaultFoo = defaultFoo()
+var defaultFoo = newDefaultFoo()
 
-func defaultFoo() Foo {
-    return Foo{
-        // ...
-    }
+func newDefaultFoo() Foo {
+	return Foo{
+		// ...
+	}
 }
 ```
 
@@ -61,21 +61,21 @@ func defaultFoo() Foo {
 
 ```go
 type Config struct {
-    // ...
+	// ...
 }
 
-var _config Config
+var config Config
 
 func init() {
-    // Bad: based on current directory
-    cwd, _ := os.Getwd()
+	// Bad: based on current directory
+	workingDirectory, _ := os.Getwd()
 
-    // Bad: I/O
-    raw, _ := os.ReadFile(
-        path.Join(cwd, "config", "config.yaml"),
-    )
+	// Bad: I/O
+	rawConfig, _ := os.ReadFile(
+		filepath.Join(workingDirectory, "config", "config.yaml"),
+	)
 
-    yaml.Unmarshal(raw, &_config)
+	yaml.Unmarshal(rawConfig, &config)
 }
 ```
 
@@ -83,22 +83,28 @@ func init() {
 
 ```go
 type Config struct {
-    // ...
+	// ...
 }
 
-func loadConfig() Config {
-    cwd, err := os.Getwd()
-    // handle err
+func loadConfig() (Config, error) {
+	workingDirectory, directoryError := os.Getwd()
+	if directoryError != nil {
+		return Config{}, fmt.Errorf("get working directory: %w", directoryError)
+	}
 
-    raw, err := os.ReadFile(
-        path.Join(cwd, "config", "config.yaml"),
-    )
-    // handle err
+	rawConfig, configReadError := os.ReadFile(
+		filepath.Join(workingDirectory, "config", "config.yaml"),
+	)
+	if configReadError != nil {
+		return Config{}, fmt.Errorf("read config: %w", configReadError)
+	}
 
-    var config Config
-    yaml.Unmarshal(raw, &config)
+	var config Config
+	if decodeError := yaml.Unmarshal(rawConfig, &config); decodeError != nil {
+		return Config{}, fmt.Errorf("decode config: %w", decodeError)
+	}
 
-    return config
+	return config, nil
 }
 ```
 

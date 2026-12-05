@@ -1,6 +1,7 @@
 # Defer to Clean Up
 
-Use defer to clean up resources such as files and locks.
+Use `defer` for cleanup that belongs at function exit, such as releasing
+a lock held for the rest of the function or closing a file owned by that function.
 
 <table>
 <thead><tr><th>Bad</th><th>Good</th></tr></thead>
@@ -8,15 +9,15 @@ Use defer to clean up resources such as files and locks.
 <tr><td>
 
 ```go
-p.Lock()
-if p.count < 10 {
-  p.Unlock()
-  return p.count
+counter.Lock()
+if counter.count < 10 {
+	counter.Unlock()
+	return counter.count
 }
 
-p.count++
-newCount := p.count
-p.Unlock()
+counter.count++
+newCount := counter.count
+counter.Unlock()
 
 return newCount
 
@@ -26,15 +27,15 @@ return newCount
 </td><td>
 
 ```go
-p.Lock()
-defer p.Unlock()
+counter.Lock()
+defer counter.Unlock()
 
-if p.count < 10 {
-  return p.count
+if counter.count < 10 {
+	return counter.count
 }
 
-p.count++
-return p.count
+counter.count++
+return counter.count
 
 // more readable
 ```
@@ -42,8 +43,22 @@ return p.count
 </td></tr>
 </tbody></table>
 
-Defer has an extremely small overhead and should be avoided only if you can
-prove that your function execution time is in the order of nanoseconds. The
-readability win of using defers is worth the miniscule cost of using them. This
-is especially true for larger methods that have more than simple memory
-accesses, where the other computations are more significant than the `defer`.
+Prefer `defer` when it makes ownership and all return paths clear.
+Release a lock explicitly when its critical section must end before the function does,
+such as before blocking on an event queue or waiting for a goroutine.
+Document that boundary and ensure every path releases the lock.
+Do not defer a close when ownership of the resource is being returned to the caller.
+
+Check cleanup errors when they affect correctness.
+In persistence code, an unchecked deferred `Close` is not a substitute for checking
+write, sync, and close outcomes.
+Use `errors.Join` when the main operation and cleanup can both fail:
+
+```go
+syncError := segmentFile.Sync()
+closeError := segmentFile.Close()
+return errors.Join(syncError, closeError)
+```
+
+A named error result is appropriate when deferred cleanup must affect the returned error.
+Give it an operation-specific name and do not shadow it.

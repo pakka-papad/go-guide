@@ -1,102 +1,39 @@
 # Reduce Scope of Variables
 
-Where possible, reduce scope of variables and constants. Do not reduce the scope if it
-conflicts with [Reduce Nesting](nest-less.md).
+Keep variables and constants close to the code that uses them.
+Do not reduce scope at the expense of [avoiding shadowing](name-descriptive.md)
+or [reducing nesting](nest-less.md).
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+If an operation only returns an error used in the condition and its body,
+declare the error in the `if` statement:
 
 ```go
-err := os.WriteFile(name, data, 0644)
-if err != nil {
- return err
+if writeError := os.WriteFile(filePath, data, 0644); writeError != nil {
+	return writeError
 }
 ```
 
-</td><td>
+Keep a result outside the `if` when later code needs it.
+Name each error after its operation:
 
 ```go
-if err := os.WriteFile(name, data, 0644); err != nil {
- return err
+data, readError := os.ReadFile(filePath)
+if readError != nil {
+	return readError
 }
-```
-
-</td></tr>
-</tbody></table>
-
-If you need a result of a function call outside of the if, then you should not
-try to reduce the scope.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-if data, err := os.ReadFile(name); err == nil {
-  err = cfg.Decode(data)
-  if err != nil {
-    return err
-  }
-
-  fmt.Println(cfg)
-  return nil
-} else {
-  return err
+if decodeError := config.Decode(data); decodeError != nil {
+	return decodeError
 }
-```
-
-</td><td>
-
-```go
-data, err := os.ReadFile(name)
-if err != nil {
-   return err
-}
-
-if err := cfg.Decode(data); err != nil {
-  return err
-}
-
-fmt.Println(cfg)
+fmt.Println(config)
 return nil
 ```
 
-</td></tr>
-</tbody></table>
-
-Constants do not need to be global unless they are used in multiple functions or files
-or are part of an external contract of the package.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Constants do not need package scope unless they are shared across functions
+or belong to the package's contract:
 
 ```go
-const (
-  _defaultPort = 8080
-  _defaultUser = "user"
-)
-
-func Bar() {
-  fmt.Println("Default port", _defaultPort)
+func printDefaultPort() {
+	const defaultPort = 8080
+	fmt.Println("Default port", defaultPort)
 }
 ```
-
-</td><td>
-
-```go
-func Bar() {
-  const (
-    defaultPort = 8080
-    defaultUser = "user"
-  )
-  fmt.Println("Default port", defaultPort)
-}
-```
-
-</td></tr>
-</tbody></table>

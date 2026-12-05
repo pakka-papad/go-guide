@@ -18,12 +18,13 @@ worst case, such code may introduce latent, hard-to-grep bugs.
 
 ```go
 var error string
+
 // `error` shadows the builtin
 
 // or
 
 func handleErrorMessage(error string) {
-    // `error` shadows the builtin
+	// `error` shadows the builtin
 }
 ```
 
@@ -31,12 +32,13 @@ func handleErrorMessage(error string) {
 
 ```go
 var errorMessage string
+
 // `error` refers to the builtin
 
 // or
 
-func handleErrorMessage(msg string) {
-    // `error` refers to the builtin
+func handleErrorMessage(message string) {
+	// `error` refers to the builtin
 }
 ```
 
@@ -45,24 +47,24 @@ func handleErrorMessage(msg string) {
 
 ```go
 type Foo struct {
-    // While these fields technically don't
-    // constitute shadowing, grepping for
-    // `error` or `string` strings is now
-    // ambiguous.
-    error  error
-    string string
+	// While these fields technically don't
+	// constitute shadowing, grepping for
+	// `error` or `string` strings is now
+	// ambiguous.
+	error  error
+	string string
 }
 
-func (f Foo) Error() error {
-    // `error` and `f.error` are
-    // visually similar
-    return f.error
+func (result Foo) Error() error {
+	// `error` and `f.error` are
+	// visually similar
+	return result.error
 }
 
-func (f Foo) String() string {
-    // `string` and `f.string` are
-    // visually similar
-    return f.string
+func (result Foo) String() string {
+	// `string` and `f.string` are
+	// visually similar
+	return result.string
 }
 ```
 
@@ -70,24 +72,25 @@ func (f Foo) String() string {
 
 ```go
 type Foo struct {
-    // `error` and `string` strings are
-    // now unambiguous.
-    err error
-    str string
+	// `error` and `string` strings are
+	// now unambiguous.
+	operationError error
+	text           string
 }
 
-func (f Foo) Error() error {
-    return f.err
+func (result Foo) Error() error {
+	return result.operationError
 }
 
-func (f Foo) String() string {
-    return f.str
+func (result Foo) String() string {
+	return result.text
 }
 ```
 
 </td></tr>
 </tbody></table>
 
-Note that the compiler will not generate errors when using predeclared
-identifiers, but tools such as `go vet` should correctly point out these and
-other cases of shadowing.
+The compiler allows many forms of shadowing, and plain `go vet` does not
+check all of them.
+Use distinct names during review and, when useful, the `shadow` analyzer
+described in [Linting](lint.md).

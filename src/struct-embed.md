@@ -10,19 +10,19 @@ fields.
 <tr><td>
 
 ```go
-type Client struct {
-  version int
-  http.Client
+type client struct {
+	version int
+	http.Client
 }
 ```
 
 </td><td>
 
 ```go
-type Client struct {
-  http.Client
+type client struct {
+	http.Client
 
-  version int
+	version int
 }
 ```
 
@@ -64,12 +64,12 @@ instead.
 
 ```go
 type A struct {
-    // Bad: A.Lock() and A.Unlock() are
-    //      now available, provide no
-    //      functional benefit, and allow
-    //      users to control details about
-    //      the internals of A.
-    sync.Mutex
+	// Bad: A.Lock() and A.Unlock() are
+	//      now available, provide no
+	//      functional benefit, and allow
+	//      users to control details about
+	//      the internals of A.
+	sync.Mutex
 }
 ```
 
@@ -77,18 +77,19 @@ type A struct {
 
 ```go
 type countingWriteCloser struct {
-    // Good: Write() is provided at this
-    //       outer layer for a specific
-    //       purpose, and delegates work
-    //       to the inner type's Write().
-    io.WriteCloser
+	// Good: Write() is provided at this
+	//       outer layer for a specific
+	//       purpose, and delegates work
+	//       to the inner type's Write().
+	io.WriteCloser
 
-    count int
+	count int
 }
 
-func (w *countingWriteCloser) Write(bs []byte) (int, error) {
-    w.count += len(bs)
-    return w.WriteCloser.Write(bs)
+func (currentWriter *countingWriteCloser) Write(data []byte) (int, error) {
+	bytesWritten, writeError := currentWriter.WriteCloser.Write(data)
+	currentWriter.count += bytesWritten
+	return bytesWritten, writeError
 }
 ```
 
@@ -96,37 +97,38 @@ func (w *countingWriteCloser) Write(bs []byte) (int, error) {
 <tr><td>
 
 ```go
-type Book struct {
-    // Bad: pointer changes zero value usefulness
-    io.ReadWriter
+type book struct {
+	// Bad: the embedded interface is nil in the zero value.
+	io.ReadWriter
 
-    // other fields
+	// other fields
 }
 
 // later
 
-var b Book
-b.Read(...)  // panic: nil pointer
-b.String()   // panic: nil pointer
-b.Write(...) // panic: nil pointer
+var currentBook book
+data := make([]byte, 1)
+currentBook.Read(data)  // panic: nil interface
+currentBook.Write(data) // panic: nil interface
 ```
 
 </td><td>
 
 ```go
-type Book struct {
-    // Good: has useful zero value
-    bytes.Buffer
+type book struct {
+	// Good: has useful zero value
+	bytes.Buffer
 
-    // other fields
+	// other fields
 }
 
 // later
 
-var b Book
-b.Read(...)  // ok
-b.String()   // ok
-b.Write(...) // ok
+var currentBook book
+data := make([]byte, 1)
+currentBook.Read(data)  // ok
+currentBook.String()    // ok
+currentBook.Write(data) // ok
 ```
 
 </td></tr>
@@ -134,10 +136,10 @@ b.Write(...) // ok
 
 ```go
 type Client struct {
-    sync.Mutex
-    sync.WaitGroup
-    bytes.Buffer
-    url.URL
+	sync.Mutex
+	sync.WaitGroup
+	bytes.Buffer
+	url.URL
 }
 ```
 
@@ -145,10 +147,10 @@ type Client struct {
 
 ```go
 type Client struct {
-    mtx sync.Mutex
-    wg  sync.WaitGroup
-    buf bytes.Buffer
-    url url.URL
+	requestMutex sync.Mutex
+	workers      sync.WaitGroup
+	buffer       bytes.Buffer
+	endpointURL  url.URL
 }
 ```
 

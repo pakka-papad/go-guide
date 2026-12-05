@@ -1,9 +1,11 @@
-# Avoid overly long lines
+# Formatting and Line Length
 
-Avoid lines of code that require readers to scroll horizontally
-or turn their heads too much.
+Use `gofmt` for Go code, including its tabs and alignment.
+Do not substitute a custom formatter or manual spacing.
+Format the Go examples in this guide the same way.
 
-We recommend a soft line length limit of **99 characters**.
-Authors should aim to wrap lines before hitting this limit,
-but it is not a hard limit.
-Code is allowed to exceed this limit.
+Aim for about **100 columns** when practical.
+Treat this as a readability preference, not a hard limit.
+Wrap long expressions and function signatures at natural boundaries,
+then run `gofmt` again.
+Do not shorten a useful name or make code harder to read just to fit the limit.

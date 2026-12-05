@@ -5,10 +5,10 @@ element of the import path.
 
 ```go
 import (
-  "net/http"
+	"net/http"
 
-  client "example.com/client-go"
-  trace "example.com/trace/v2"
+	client "example.com/client-go"
+	trace "example.com/trace/v2"
 )
 ```
 
@@ -22,11 +22,11 @@ direct conflict between imports.
 
 ```go
 import (
-  "fmt"
-  "os"
-  runtimetrace "runtime/trace"
+	"fmt"
+	"os"
+	runtimetrace "runtime/trace"
 
-  nettrace "golang.net/x/trace"
+	nettrace "golang.net/x/trace"
 )
 ```
 
@@ -34,11 +34,11 @@ import (
 
 ```go
 import (
-  "fmt"
-  "os"
-  "runtime/trace"
+	"fmt"
+	"os"
+	"runtime/trace"
 
-  nettrace "golang.net/x/trace"
+	nettrace "golang.net/x/trace"
 )
 ```
 

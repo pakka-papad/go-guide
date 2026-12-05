@@ -9,15 +9,15 @@ never need a pointer to a mutex.
 <tr><td>
 
 ```go
-mu := new(sync.Mutex)
-mu.Lock()
+entriesMutex := new(sync.Mutex)
+entriesMutex.Lock()
 ```
 
 </td><td>
 
 ```go
-var mu sync.Mutex
-mu.Lock()
+var entriesMutex sync.Mutex
+entriesMutex.Lock()
 ```
 
 </td></tr>
@@ -33,22 +33,22 @@ it. Do not embed the mutex on the struct, even if the struct is not exported.
 
 ```go
 type SMap struct {
-  sync.Mutex
+	sync.Mutex
 
-  data map[string]string
+	data map[string]string
 }
 
 func NewSMap() *SMap {
-  return &SMap{
-    data: make(map[string]string),
-  }
+	return &SMap{
+		data: make(map[string]string),
+	}
 }
 
-func (m *SMap) Get(k string) string {
-  m.Lock()
-  defer m.Unlock()
+func (currentMap *SMap) Get(key string) string {
+	currentMap.Lock()
+	defer currentMap.Unlock()
 
-  return m.data[k]
+	return currentMap.data[key]
 }
 ```
 
@@ -56,22 +56,22 @@ func (m *SMap) Get(k string) string {
 
 ```go
 type SMap struct {
-  mu sync.Mutex
+	entriesMutex sync.Mutex
 
-  data map[string]string
+	data map[string]string
 }
 
 func NewSMap() *SMap {
-  return &SMap{
-    data: make(map[string]string),
-  }
+	return &SMap{
+		data: make(map[string]string),
+	}
 }
 
-func (m *SMap) Get(k string) string {
-  m.mu.Lock()
-  defer m.mu.Unlock()
+func (currentMap *SMap) Get(key string) string {
+	currentMap.entriesMutex.Lock()
+	defer currentMap.entriesMutex.Unlock()
 
-  return m.data[k]
+	return currentMap.data[key]
 }
 ```
 

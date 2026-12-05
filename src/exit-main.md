@@ -16,22 +16,22 @@ functions should return errors to signal failure.
 
 ```go
 func main() {
-  body := readFile(path)
-  fmt.Println(body)
+	body := readFile(path)
+	fmt.Println(body)
 }
 
 func readFile(path string) string {
-  f, err := os.Open(path)
-  if err != nil {
-    log.Fatal(err)
-  }
+	inputFile, openError := os.Open(path)
+	if openError != nil {
+		log.Fatal(openError)
+	}
 
-  b, err := io.ReadAll(f)
-  if err != nil {
-    log.Fatal(err)
-  }
+	contents, readError := io.ReadAll(inputFile)
+	if readError != nil {
+		log.Fatal(readError)
+	}
 
-  return string(b)
+	return string(contents)
 }
 ```
 
@@ -39,25 +39,25 @@ func readFile(path string) string {
 
 ```go
 func main() {
-  body, err := readFile(path)
-  if err != nil {
-    log.Fatal(err)
-  }
-  fmt.Println(body)
+	body, fileReadError := readFile(path)
+	if fileReadError != nil {
+		log.Fatal(fileReadError)
+	}
+	fmt.Println(body)
 }
 
 func readFile(path string) (string, error) {
-  f, err := os.Open(path)
-  if err != nil {
-    return "", err
-  }
+	inputFile, openError := os.Open(path)
+	if openError != nil {
+		return "", openError
+	}
 
-  b, err := io.ReadAll(f)
-  if err != nil {
-    return "", err
-  }
+	contents, readError := io.ReadAll(inputFile)
+	if readError != nil {
+		return "", readError
+	}
 
-  return string(b), nil
+	return string(contents), nil
 }
 ```
 

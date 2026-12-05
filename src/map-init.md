@@ -12,10 +12,10 @@ hints later if available.
 
 ```go
 var (
-  // m1 is safe to read and write;
-  // m2 will panic on writes.
-  m1 = map[T1]T2{}
-  m2 map[T1]T2
+	// m1 is safe to read and write;
+	// m2 will panic on writes.
+	m1 = map[T1]T2{}
+	m2 map[T1]T2
 )
 ```
 
@@ -23,10 +23,10 @@ var (
 
 ```go
 var (
-  // m1 is safe to read and write;
-  // m2 will panic on writes.
-  m1 = make(map[T1]T2)
-  m2 map[T1]T2
+	// m1 is safe to read and write;
+	// m2 will panic on writes.
+	m1 = make(map[T1]T2)
+	m2 map[T1]T2
 )
 ```
 
@@ -66,9 +66,9 @@ m[k3] = v3
 
 ```go
 m := map[T1]T2{
-  k1: v1,
-  k2: v2,
-  k3: v3,
+	k1: v1,
+	k2: v2,
+	k3: v3,
 }
 ```
 

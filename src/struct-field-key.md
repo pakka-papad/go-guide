@@ -18,9 +18,9 @@ k := User{"John", "Doe", true}
 
 ```go
 k := User{
-    FirstName: "John",
-    LastName: "Doe",
-    Admin: true,
+	FirstName: "John",
+	LastName:  "Doe",
+	Admin:     true,
 }
 ```
 
@@ -31,11 +31,11 @@ Exception: Field names *may* be omitted in test tables when there are 3 or
 fewer fields.
 
 ```go
-tests := []struct{
-  op Operation
-  want string
+tests := []struct {
+	op   Operation
+	want string
 }{
-  {Add, "add"},
-  {Subtract, "subtract"},
+	{Add, "add"},
+	{Subtract, "subtract"},
 }
 ```

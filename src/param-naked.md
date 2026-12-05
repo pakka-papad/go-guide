@@ -33,16 +33,16 @@ parameter in the future.
 type Region int
 
 const (
-  UnknownRegion Region = iota
-  Local
+	UnknownRegion Region = iota
+	Local
 )
 
 type Status int
 
 const (
-  StatusReady Status = iota + 1
-  StatusDone
-  // Maybe we will have a StatusInProgress in the future.
+	StatusReady Status = iota + 1
+	StatusDone
+	// Maybe we will have a StatusInProgress in the future.
 )
 
 func printInfo(name string, region Region, status Status)

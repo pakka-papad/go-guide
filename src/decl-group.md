@@ -16,8 +16,8 @@ import "b"
 
 ```go
 import (
-  "a"
-  "b"
+	"a"
+	"b"
 )
 ```
 
@@ -36,12 +36,8 @@ This also applies to constants, variables, and type declarations.
 const a = 1
 const b = 2
 
-
-
 var a = 1
 var b = 2
-
-
 
 type Area float64
 type Volume float64
@@ -51,18 +47,18 @@ type Volume float64
 
 ```go
 const (
-  a = 1
-  b = 2
+	a = 1
+	b = 2
 )
 
 var (
-  a = 1
-  b = 2
+	a = 1
+	b = 2
 )
 
 type (
-  Area float64
-  Volume float64
+	Area   float64
+	Volume float64
 )
 ```
 
@@ -80,10 +76,10 @@ Only group related declarations. Do not group declarations that are unrelated.
 type Operation int
 
 const (
-  Add Operation = iota + 1
-  Subtract
-  Multiply
-  EnvVar = "MY_ENV"
+	Add Operation = iota + 1
+	Subtract
+	Multiply
+	EnvVar = "MY_ENV"
 )
 ```
 
@@ -93,9 +89,9 @@ const (
 type Operation int
 
 const (
-  Add Operation = iota + 1
-  Subtract
-  Multiply
+	Add Operation = iota + 1
+	Subtract
+	Multiply
 )
 
 const EnvVar = "MY_ENV"
@@ -114,11 +110,11 @@ inside of functions.
 
 ```go
 func f() string {
-  red := color.New(0xff0000)
-  green := color.New(0x00ff00)
-  blue := color.New(0x0000ff)
+	red := color.New(0xff0000)
+	green := color.New(0x00ff00)
+	blue := color.New(0x0000ff)
 
-  // ...
+	// ...
 }
 ```
 
@@ -126,13 +122,13 @@ func f() string {
 
 ```go
 func f() string {
-  var (
-    red   = color.New(0xff0000)
-    green = color.New(0x00ff00)
-    blue  = color.New(0x0000ff)
-  )
+	var (
+		red   = color.New(0xff0000)
+		green = color.New(0x00ff00)
+		blue  = color.New(0x0000ff)
+	)
 
-  // ...
+	// ...
 }
 ```
 
@@ -149,28 +145,28 @@ declared together even if they are unrelated.
 <tr><td>
 
 ```go
-func (c *client) request() {
-  caller := c.name
-  format := "json"
-  timeout := 5*time.Second
-  var err error
+func (currentClient *client) request() {
+	caller := currentClient.name
+	format := "json"
+	timeout := 5 * time.Second
+	var requestError error
 
-  // ...
+	// ...
 }
 ```
 
 </td><td>
 
 ```go
-func (c *client) request() {
-  var (
-    caller  = c.name
-    format  = "json"
-    timeout = 5*time.Second
-    err error
-  )
+func (currentClient *client) request() {
+	var (
+		caller       = currentClient.name
+		format       = "json"
+		timeout      = 5 * time.Second
+		requestError error
+	)
 
-  // ...
+	// ...
 }
 ```
 

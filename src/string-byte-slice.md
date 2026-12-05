@@ -10,7 +10,7 @@ conversion once and capture the result.
 
 ```go
 for i := 0; i < b.N; i++ {
-  w.Write([]byte("Hello world"))
+	w.Write([]byte("Hello world"))
 }
 ```
 
@@ -19,7 +19,7 @@ for i := 0; i < b.N; i++ {
 ```go
 data := []byte("Hello world")
 for i := 0; i < b.N; i++ {
-  w.Write(data)
+	w.Write(data)
 }
 ```
 

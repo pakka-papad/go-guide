@@ -20,9 +20,9 @@ type Handler struct {
 
 
 
-func (h *Handler) ServeHTTP(
-  w http.ResponseWriter,
-  r *http.Request,
+func (handler *Handler) ServeHTTP(
+  responseWriter http.ResponseWriter,
+  request *http.Request,
 ) {
   ...
 }
@@ -32,16 +32,16 @@ func (h *Handler) ServeHTTP(
 
 ```go
 type Handler struct {
-  // ...
+	// ...
 }
 
 var _ http.Handler = (*Handler)(nil)
 
-func (h *Handler) ServeHTTP(
-  w http.ResponseWriter,
-  r *http.Request,
+func (handler *Handler) ServeHTTP(
+	responseWriter http.ResponseWriter,
+	request *http.Request,
 ) {
-  // ...
+	// ...
 }
 ```
 
@@ -57,16 +57,16 @@ an empty struct for struct types.
 
 ```go
 type LogHandler struct {
-  h   http.Handler
-  log *zap.Logger
+	delegate http.Handler
+	log      *zap.Logger
 }
 
 var _ http.Handler = LogHandler{}
 
-func (h LogHandler) ServeHTTP(
-  w http.ResponseWriter,
-  r *http.Request,
+func (handler LogHandler) ServeHTTP(
+	responseWriter http.ResponseWriter,
+	request *http.Request,
 ) {
-  // ...
+	// ...
 }
 ```

@@ -31,7 +31,7 @@ Use [`time.Time`] when dealing with instants of time, and the methods on
 
 ```go
 func isActive(now, start, stop int) bool {
-  return start <= now && now < stop
+	return start <= now && now < stop
 }
 ```
 
@@ -39,7 +39,7 @@ func isActive(now, start, stop int) bool {
 
 ```go
 func isActive(now, start, stop time.Time) bool {
-  return (start.Before(now) || start.Equal(now)) && now.Before(stop)
+	return (start.Before(now) || start.Equal(now)) && now.Before(stop)
 }
 ```
 
@@ -134,7 +134,7 @@ is included in the name of the field.
 ```go
 // {"interval": 2}
 type Config struct {
-  Interval int `json:"interval"`
+	Interval int `json:"interval"`
 }
 ```
 
@@ -143,7 +143,7 @@ type Config struct {
 ```go
 // {"intervalMillis": 2000}
 type Config struct {
-  IntervalMillis int `json:"intervalMillis"`
+	IntervalMillis int `json:"intervalMillis"`
 }
 ```
 

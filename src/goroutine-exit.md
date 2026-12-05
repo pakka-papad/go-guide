@@ -1,32 +1,34 @@
 # Wait for goroutines to exit
 
-Given a goroutine spawned by the system,
-there must be a way to wait for the goroutine to exit.
-There are two popular ways to do this:
+Every goroutine must have an owner that can wait for it to exit.
 
-- Use a `sync.WaitGroup` to wait for multiple goroutines to complete.
-  Do this if there are multiple goroutines that you want to wait for.
+## Multiple Goroutines
 
-    ```go
-    var wg sync.WaitGroup
-    for i := 0; i < N; i++ {
-      wg.Go(...)
-    }
+Use a `sync.WaitGroup` when waiting for several goroutines.
 
-    // To wait for all to finish:
-    wg.Wait()
-    ```
+```go
+var workers sync.WaitGroup
+for workerIndex := 0; workerIndex < workerCount; workerIndex++ {
+	workers.Go(doWork)
+}
+workers.Wait()
+```
 
-- Add another `chan struct{}` that the goroutine closes when it's done.
-  Do this if there's only one goroutine.
+`WaitGroup.Go` requires Go 1.25 or later.
+On an older supported version, call `Add` before starting each goroutine
+and defer `Done` inside it.
 
-    ```go
-    done := make(chan struct{})
-    go func() {
-      defer close(done)
-      // ...
-    }()
+## One Goroutine
 
-    // To wait for the goroutine to finish:
-    <-done
-    ```
+Use a completion channel that the goroutine closes when it is done.
+
+```go
+workerDone := make(chan struct{})
+go func() {
+	defer close(workerDone)
+	// ...
+}()
+<-workerDone
+```
+
+Signal cancellation before waiting, and do not hold a lock the worker needs to exit.

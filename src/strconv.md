@@ -10,7 +10,7 @@ When converting primitives to/from strings, `strconv` is faster than
 
 ```go
 for i := 0; i < b.N; i++ {
-  s := fmt.Sprint(rand.Int())
+	s := fmt.Sprint(rand.Int())
 }
 ```
 
@@ -18,7 +18,7 @@ for i := 0; i < b.N; i++ {
 
 ```go
 for i := 0; i < b.N; i++ {
-  s := strconv.Itoa(rand.Int())
+	s := strconv.Itoa(rand.Int())
 }
 ```
 

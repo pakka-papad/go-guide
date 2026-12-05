@@ -32,7 +32,7 @@ files, _ := os.ReadDir("./files")
 
 m := make(map[string]os.DirEntry)
 for _, f := range files {
-    m[f.Name()] = f
+	m[f.Name()] = f
 }
 ```
 
@@ -44,14 +44,14 @@ files, _ := os.ReadDir("./files")
 
 m := make(map[string]os.DirEntry, len(files))
 for _, f := range files {
-    m[f.Name()] = f
+	m[f.Name()] = f
 }
 ```
 
 </td></tr>
 <tr><td>
 
-`m` is created without a size hint; the map will resize 
+`m` is created without a size hint; the map will resize
 dynamically, causing multiple allocations as it grows.
 
 </td><td>
@@ -84,10 +84,10 @@ to hold additional elements).
 
 ```go
 for n := 0; n < b.N; n++ {
-  data := make([]int, 0)
-  for k := 0; k < size; k++{
-    data = append(data, k)
-  }
+	data := make([]int, 0)
+	for k := 0; k < size; k++ {
+		data = append(data, k)
+	}
 }
 ```
 
@@ -95,10 +95,10 @@ for n := 0; n < b.N; n++ {
 
 ```go
 for n := 0; n < b.N; n++ {
-  data := make([]int, 0, size)
-  for k := 0; k < size; k++{
-    data = append(data, k)
-  }
+	data := make([]int, 0, size)
+	for k := 0; k < size; k++ {
+		data = append(data, k)
+	}
 }
 ```
 

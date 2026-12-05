@@ -10,34 +10,34 @@ of code that is nested multiple levels.
 <tr><td>
 
 ```go
-for _, v := range data {
-  if v.F1 == 1 {
-    v = process(v)
-    if err := v.Call(); err == nil {
-      v.Send()
-    } else {
-      return err
-    }
-  } else {
-    log.Printf("Invalid v: %v", v)
-  }
+for _, entry := range data {
+	if entry.status == 1 {
+		entry = process(entry)
+		if callError := entry.Call(); callError == nil {
+			entry.Send()
+		} else {
+			return callError
+		}
+	} else {
+		log.Printf("Invalid v: %v", entry)
+	}
 }
 ```
 
 </td><td>
 
 ```go
-for _, v := range data {
-  if v.F1 != 1 {
-    log.Printf("Invalid v: %v", v)
-    continue
-  }
+for _, entry := range data {
+	if entry.status != 1 {
+		log.Printf("Invalid v: %v", entry)
+		continue
+	}
 
-  v = process(v)
-  if err := v.Call(); err != nil {
-    return err
-  }
-  v.Send()
+	entry = process(entry)
+	if callError := entry.Call(); callError != nil {
+		return callError
+	}
+	entry.Send()
 }
 ```
 

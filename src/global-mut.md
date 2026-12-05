@@ -11,11 +11,11 @@ This applies to function pointers as well as other kinds of values.
 ```go
 // sign.go
 
-var _timeNow = time.Now
+var timeNow = time.Now
 
-func sign(msg string) string {
-  now := _timeNow()
-  return signWithTime(msg, now)
+func sign(message string) string {
+	now := timeNow()
+	return signWithTime(message, now)
 }
 ```
 
@@ -25,18 +25,18 @@ func sign(msg string) string {
 // sign.go
 
 type signer struct {
-  now func() time.Time
+	now func() time.Time
 }
 
 func newSigner() *signer {
-  return &signer{
-    now: time.Now,
-  }
+	return &signer{
+		now: time.Now,
+	}
 }
 
-func (s *signer) Sign(msg string) string {
-  now := s.now()
-  return signWithTime(msg, now)
+func (currentSigner *signer) Sign(message string) string {
+	now := currentSigner.now()
+	return signWithTime(message, now)
 }
 ```
 
@@ -47,13 +47,13 @@ func (s *signer) Sign(msg string) string {
 // sign_test.go
 
 func TestSign(t *testing.T) {
-  oldTimeNow := _timeNow
-  _timeNow = func() time.Time {
-    return someFixedTime
-  }
-  defer func() { _timeNow = oldTimeNow }()
+	oldTimeNow := timeNow
+	timeNow = func() time.Time {
+		return someFixedTime
+	}
+	defer func() { timeNow = oldTimeNow }()
 
-  assert.Equal(t, want, sign(give))
+	assert.Equal(t, want, sign(give))
 }
 ```
 
@@ -63,12 +63,12 @@ func TestSign(t *testing.T) {
 // sign_test.go
 
 func TestSigner(t *testing.T) {
-  s := newSigner()
-  s.now = func() time.Time {
-    return someFixedTime
-  }
+	currentSigner := newSigner()
+	currentSigner.now = func() time.Time {
+		return someFixedTime
+	}
 
-  assert.Equal(t, want, s.Sign(give))
+	assert.Equal(t, want, currentSigner.Sign(give))
 }
 ```
 

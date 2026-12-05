@@ -39,20 +39,20 @@ percolates up through the stack:
 <tr><td>
 
 ```go
-s, err := store.New()
-if err != nil {
-    return fmt.Errorf(
-        "failed to create new store: %w", err)
+currentStore, storeCreateError := store.New()
+if storeCreateError != nil {
+	return fmt.Errorf(
+		"failed to create new store: %w", storeCreateError)
 }
 ```
 
 </td><td>
 
 ```go
-s, err := store.New()
-if err != nil {
-    return fmt.Errorf(
-        "new store: %w", err)
+currentStore, storeCreateError := store.New()
+if storeCreateError != nil {
+	return fmt.Errorf(
+		"new store: %w", storeCreateError)
 }
 ```
 
