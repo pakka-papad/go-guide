@@ -1,59 +1,22 @@
 # Group Similar Declarations
 
-Go supports grouping similar declarations.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-import "a"
-import "b"
-```
-
-</td><td>
+Group related imports, constants, variables, and types with parentheses:
 
 ```go
 import (
-	"a"
-	"b"
+	"fmt"
+	"os"
 )
-```
 
-</td></tr>
-</tbody></table>
-
-This also applies to constants, variables, and type declarations.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-
-const a = 1
-const b = 2
-
-var a = 1
-var b = 2
-
-type Area float64
-type Volume float64
-```
-
-</td><td>
-
-```go
 const (
-	a = 1
-	b = 2
+	defaultWidth  = 80
+	defaultHeight = 24
 )
 
 var (
-	a = 1
-	b = 2
+	red   = color.New(0xff0000)
+	green = color.New(0x00ff00)
+	blue  = color.New(0x0000ff)
 )
 
 type (
@@ -62,100 +25,12 @@ type (
 )
 ```
 
-</td></tr>
-</tbody></table>
+Do not group unrelated declarations: for example, keep `EnvVar = "MY_ENV"` outside
+an `Operation` enum's `Add`, `Subtract`, and `Multiply` constant group.
 
-Only group related declarations. Do not group declarations that are unrelated.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-type Operation int
-
-const (
-	Add Operation = iota + 1
-	Subtract
-	Multiply
-	EnvVar = "MY_ENV"
-)
-```
-
-</td><td>
-
-```go
-type Operation int
-
-const (
-	Add Operation = iota + 1
-	Subtract
-	Multiply
-)
-
-const EnvVar = "MY_ENV"
-```
-
-</td></tr>
-</tbody></table>
-
-Groups are not limited in where they can be used. For example, you can use them
-inside of functions.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-func f() string {
-	red := color.New(0xff0000)
-	green := color.New(0x00ff00)
-	blue := color.New(0x0000ff)
-
-	// ...
-}
-```
-
-</td><td>
-
-```go
-func f() string {
-	var (
-		red   = color.New(0xff0000)
-		green = color.New(0x00ff00)
-		blue  = color.New(0x0000ff)
-	)
-
-	// ...
-}
-```
-
-</td></tr>
-</tbody></table>
-
-Exception: Variable declarations, particularly inside functions, should be
-grouped together if declared adjacent to other variables. Do this for variables
-declared together even if they are unrelated.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-func (currentClient *client) request() {
-	caller := currentClient.name
-	format := "json"
-	timeout := 5 * time.Second
-	var requestError error
-
-	// ...
-}
-```
-
-</td><td>
+Variable, constant, and type groups can also appear inside functions.
+Exception to grouping only related declarations: group adjacent variable declarations,
+even unrelated ones. This takes precedence over using `:=` for each local:
 
 ```go
 func (currentClient *client) request() {
@@ -165,10 +40,6 @@ func (currentClient *client) request() {
 		timeout      = 5 * time.Second
 		requestError error
 	)
-
 	// ...
 }
 ```
-
-</td></tr>
-</tbody></table>

@@ -1,18 +1,14 @@
 # Document Contracts and Ownership
 
-Explain contracts and reasons that are not apparent from the code alone.
-Keep these comments near the declarations or operations they describe.
+Keep non-obvious contracts and reasons near the declarations or operations they explain:
 
-- Document what a public function accepts, returns, and requires from its caller.
-- State whether slice and map arguments are retained, copied, or borrowed during a call,
+- Public functions: inputs, outputs, and caller requirements.
+- Slices and maps: whether arguments are retained, copied, or borrowed during a call,
   and whether returned data belongs to the caller.
-- Describe resource ownership, whether a zero value is usable, and whether a type
-  may be copied after first use.
-- Explain which locks guard shared fields and which locks an internal helper requires.
-  Document lock ordering when operations need multiple locks.
-- State how background goroutines stop and how shutdown waits for them.
-- For persistence APIs, describe durability and the possible outcomes of write or sync errors,
-  including whether callers must reopen the store.
+- Resources and types: ownership, zero-value usability, and copying after first use.
+- Locks: guarded fields, which locks helpers require, and ordering when multiple locks are needed.
+- Goroutines: how they stop and how shutdown waits for exit.
+- Persistence: durability, write/sync failure outcomes, and whether reopening is required.
 
 ```go
 // Store owns one database directory and its open segment files.
@@ -24,6 +20,5 @@ type Store struct {
 }
 ```
 
-Explain algorithmic decisions inside function bodies, especially ordering constraints
-and concurrency guarantees.
-Do not narrate obvious assignments or add comments merely to reach a quota.
+Inside functions, explain algorithmic decisions, ordering constraints, and concurrency
+guarantees. Do not narrate obvious assignments or add comments to meet a quota.

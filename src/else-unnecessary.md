@@ -1,30 +1,13 @@
 # Unnecessary Else
 
-If a variable is set in both branches of an if, it can be replaced with a
-single if.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+When both branches only assign the same variable, initialize the default and
+override it in one `if`:
 
 ```go
-var a int
-if b {
-	a = 100
-} else {
-	a = 10
+amount := 10
+if useLargeAmount {
+	amount = 100
 }
 ```
 
-</td><td>
-
-```go
-a := 10
-if b {
-	a = 100
-}
-```
-
-</td></tr>
-</tbody></table>
+This replaces declaring `amount` and assigning `100` in the `if` and `10` in `else`.
