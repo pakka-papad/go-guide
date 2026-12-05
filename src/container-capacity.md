@@ -1,119 +1,60 @@
 # Prefer Specifying Container Capacity
 
-Specify container capacity where possible in order to allocate memory for the
-container up front. This minimizes subsequent allocations (by copying and
-resizing of the container) as elements are added.
+Specify known container capacity to reduce growth, copying, and allocations.
 
 ## Specifying Map Capacity Hints
 
-Where possible, provide capacity hints when initializing
-maps with `make()`.
+Use `make(map[T1]T2, hint)` when the expected entry count is known.
+
+**Bad:** omit an available size hint.
 
 ```go
-make(map[T1]T2, hint)
+entries := make(map[string]os.DirEntry)
 ```
 
-Providing a capacity hint to `make()` tries to right-size the
-map at initialization time, which reduces the need for growing
-the map and allocations as elements are added to the map.
-
-Note that, unlike slices, map capacity hints do not guarantee complete,
-preemptive allocation, but are used to approximate the number of hashmap buckets
-required. Consequently, allocations may still occur when adding elements to the
-map, even up to the specified capacity.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Good:** size the map for the entries it will hold.
 
 ```go
-files, _ := os.ReadDir("./files")
-
-m := make(map[string]os.DirEntry)
-for _, f := range files {
-	m[f.Name()] = f
+files, directoryReadError := os.ReadDir("./files")
+if directoryReadError != nil {
+	return directoryReadError
+}
+entries := make(map[string]os.DirEntry, len(files))
+for _, entry := range files {
+	entries[entry.Name()] = entry
 }
 ```
 
-</td><td>
-
-```go
-
-files, _ := os.ReadDir("./files")
-
-m := make(map[string]os.DirEntry, len(files))
-for _, f := range files {
-	m[f.Name()] = f
-}
-```
-
-</td></tr>
-<tr><td>
-
-`m` is created without a size hint; the map will resize
-dynamically, causing multiple allocations as it grows.
-
-</td><td>
-
-`m` is created with a size hint; there may be fewer
-allocations at assignment time.
-
-</td></tr>
-</tbody></table>
+A hint approximates initial map storage and can reduce growth allocations compared
+with omitting it. It does not guarantee full preallocation: inserts can allocate
+even before the hinted entry count is reached.
 
 ## Specifying Slice Capacity
 
-Where possible, provide capacity hints when initializing slices with `make()`,
-particularly when appending.
+Use `make([]T, length, capacity)`, especially before appending a known number of elements.
+
+**Bad:** start with zero capacity despite knowing the final size.
 
 ```go
-make([]T, length, capacity)
+data := make([]int, 0)
 ```
 
-Unlike maps, slice capacity is not a hint: the compiler will allocate enough
-memory for the capacity of the slice as provided to `make()`, which means that
-subsequent `append()` operations will incur zero allocations (until the length
-of the slice matches the capacity, after which any appends will require a resize
-to hold additional elements).
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Good:** allocate capacity for all `size` elements before appending.
 
 ```go
-for n := 0; n < b.N; n++ {
-	data := make([]int, 0)
-	for k := 0; k < size; k++ {
-		data = append(data, k)
-	}
+data := make([]int, 0, size)
+for value := 0; value < size; value++ {
+	data = append(data, value)
 }
 ```
 
-</td><td>
+Slice capacity guarantees enough backing storage for that many elements. Appends
+within capacity do not reallocate it; exceeding capacity requires growth. Omitting
+capacity, as in `make([]int, 0)`, can cause repeated growth.
 
-```go
-for n := 0; n < b.N; n++ {
-	data := make([]int, 0, size)
-	for k := 0; k < size; k++ {
-		data = append(data, k)
-	}
-}
-```
+Example benchmark results:
 
-</td></tr>
-<tr><td>
-
-```plain
-BenchmarkBad-4    100000000    2.48s
-```
-
-</td><td>
-
-```plain
-BenchmarkGood-4   100000000    0.21s
-```
-
-</td></tr>
-</tbody></table>
+| Benchmark | Slice initialization | Iterations | Total time |
+| --- | --- | --- | --- |
+| `BenchmarkBad-4` | `make([]int, 0)` | 100000000 | 2.48s |
+| `BenchmarkGood-4` | `make([]int, 0, size)` | 100000000 | 0.21s |
