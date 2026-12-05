@@ -1,14 +1,8 @@
 # Pointers to Interfaces
 
-You almost never need a pointer to an interface. You should be passing
-interfaces as values—the underlying data can still be a pointer.
+Pass interfaces by value; pointers to interfaces are almost never needed.
+An interface holds a pointer to type information and a data pointer: pointer values
+are stored directly; other values are referenced through a pointer to their data.
 
-An interface is two fields:
-
-1. A pointer to some type-specific information. You can think of this as
-  "type."
-2. Data pointer. If the data stored is a pointer, it’s stored directly. If
-  the data stored is a value, then a pointer to the value is stored.
-
-If you want interface methods to modify the underlying data, you must use a
-pointer.
+To mutate the underlying value through interface methods, use a concrete pointer
+with pointer-receiver methods, not a pointer to the interface.
