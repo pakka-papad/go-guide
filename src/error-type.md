@@ -1,137 +1,53 @@
 # Error Types
 
-There are few options for declaring errors.
-Consider the following before picking the option best suited for your use case.
+Choose new errors by message and caller matching needs:
 
-- Does the caller need to match the error so that they can handle it?
-  If yes, we must support the [`errors.Is`] or [`errors.As`] functions
-  by declaring a top-level error variable or a custom type.
-- Is the error message a static string,
-  or is it a dynamic string that requires contextual information?
-  For the former, we can use [`errors.New`], but for the latter we must
-  use [`fmt.Errorf`] or a custom error type.
-- Are we propagating a new error returned by a downstream function?
-  If so, see the [section on error wrapping](error-wrap.md).
+| Caller needs matching? | Message | Use |
+| --- | --- | --- |
+| No | Static | [`errors.New`] |
+| No | Dynamic | [`fmt.Errorf`] |
+| Yes | Static | Package-level `var` with `errors.New`, matched with [`errors.Is`] |
+| Yes | Dynamic | Custom error type, matched with [`errors.As`] |
 
-[`errors.Is`]: https://pkg.go.dev/errors#Is
-[`errors.As`]: https://pkg.go.dev/errors#As
+For example, use `errors.New("could not open")` for a static message or
+`fmt.Errorf("file %q not found", filePath)` for a dynamic message without matching.
+Creating a new error on every call does not give callers a stable sentinel to match.
+For downstream errors, see [Error Wrapping](error-wrap.md).
 
-| Error matching? | Error Message | Guidance                            |
-|-----------------|---------------|-------------------------------------|
-| No              | static        | [`errors.New`]                      |
-| No              | dynamic       | [`fmt.Errorf`]                      |
-| Yes             | static        | top-level `var` with [`errors.New`] |
-| Yes             | dynamic       | custom `error` type                 |
-
-[`errors.New`]: https://pkg.go.dev/errors#New
-[`fmt.Errorf`]: https://pkg.go.dev/fmt#Errorf
-
-For example,
-use [`errors.New`] for an error with a static string.
-Export this error as a variable to support matching it with `errors.Is`
-if the caller needs to match and handle this error.
-
-<table>
-<thead><tr><th>No error matching</th><th>Error matching</th></tr></thead>
-<tbody>
-<tr><td>
+Export a sentinel or type when callers outside the package need to match it;
+doing so makes it part of the public API:
 
 ```go
-// package foo
-
-func Open() error {
-  return errors.New("could not open")
-}
-
-// package bar
-
-if openError := foo.Open(); openError != nil {
-  // Can't handle the error.
-  panic("unknown error")
-}
-```
-
-</td><td>
-
-```go
-// package foo
-
+// In package foo:
 var ErrCouldNotOpen = errors.New("could not open")
 
-func Open() error {
-  return ErrCouldNotOpen
-}
-
-// package bar
-
-if openError := foo.Open(); openError != nil {
-  if errors.Is(openError, foo.ErrCouldNotOpen) {
-    // handle the error
-  } else {
-    panic("unknown error")
-  }
-}
-```
-
-</td></tr>
-</tbody></table>
-
-For an error with a dynamic string,
-use [`fmt.Errorf`] if the caller does not need to match it,
-and a custom `error` if the caller does need to match it.
-
-<table>
-<thead><tr><th>No error matching</th><th>Error matching</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-// package foo
-
-func Open(filePath string) error {
-  return fmt.Errorf("file %q not found", filePath)
-}
-
-// package bar
-
-if openError := foo.Open("testfile.txt"); openError != nil {
-  // Can't handle the error.
-  panic("unknown error")
-}
-```
-
-</td><td>
-
-```go
-// package foo
-
 type NotFoundError struct {
-  File string
+	File string
 }
 
 func (notFoundError *NotFoundError) Error() string {
-  return fmt.Sprintf("file %q not found", notFoundError.File)
-}
-
-func Open(filePath string) error {
-  return &NotFoundError{File: filePath}
-}
-
-
-// package bar
-
-if openError := foo.Open("testfile.txt"); openError != nil {
-  var notFound *foo.NotFoundError
-  if errors.As(openError, &notFound) {
-    // handle the error
-  } else {
-    panic("unknown error")
-  }
+	return fmt.Sprintf("file %q not found", notFoundError.File)
 }
 ```
 
-</td></tr>
-</tbody></table>
+An `Open` implementation can return `ErrCouldNotOpen` or `&NotFoundError{File: filePath}`.
+Callers can distinguish the documented cases and return unhandled errors:
 
-Note that if you export error variables or types from a package,
-they will become part of the public API of the package.
+```go
+if openError := foo.Open("testfile.txt"); openError != nil {
+	var notFoundError *foo.NotFoundError
+	switch {
+	case errors.Is(openError, foo.ErrCouldNotOpen):
+		// Handle the sentinel.
+	case errors.As(openError, &notFoundError):
+		// Handle the missing file using notFoundError.File.
+	default:
+		return openError
+	}
+}
+```
+
+[`errors.New`]: https://pkg.go.dev/errors#New
+[`fmt.Errorf`]: https://pkg.go.dev/fmt#Errorf
+[`errors.Is`]: https://pkg.go.dev/errors#Is
+[`errors.As`]: https://pkg.go.dev/errors#As
