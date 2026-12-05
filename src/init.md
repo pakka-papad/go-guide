@@ -1,85 +1,33 @@
 # Avoid `init()`
 
-Avoid `init()` where possible. When `init()` is unavoidable or desirable, code
-should attempt to:
+Avoid `init()`. When needed, keep it deterministic regardless of environment or invocation:
 
-1. Be completely deterministic, regardless of program environment or invocation.
-2. Avoid depending on the ordering or side-effects of other `init()` functions.
-   While `init()` ordering is well-known, code can change, and thus
-   relationships between `init()` functions can make code brittle and
-   error-prone.
-3. Avoid accessing or manipulating global or environment state, such as machine
-   information, environment variables, working directory, program
-   arguments/inputs, etc.
-4. Avoid I/O, including both filesystem, network, and system calls.
+- Do not depend on other `init()` functions' order or side effects; those dependencies
+  become brittle as code changes, even though initialization order is defined.
+- Avoid reading or modifying global/environment state: machine information,
+  environment variables, working directory, or program inputs.
+- Avoid filesystem, network, and other system-call I/O.
 
-Code that cannot satisfy these requirements likely belongs as a helper to be
-called as part of `main()` (or elsewhere in a program's lifecycle), or be
-written as part of `main()` itself. In particular, libraries that are intended
-to be used by other programs should take special care to be completely
-deterministic and not perform "init magic".
+Move code that cannot meet these requirements to `main()` or a helper called during
+the program's lifecycle. Libraries especially must avoid unpredictable initialization.
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Initialize package values directly rather than assigning them in `init()`:
 
 ```go
-type Foo struct {
-	// ...
-}
-
-var defaultFoo Foo
-
-func init() {
-	defaultFoo = Foo{
-		// ...
-	}
-}
+var defaultFoo = Foo{ /* ... */ }
 ```
 
-</td><td>
+For testability, prefer a construction helper:
 
 ```go
-var defaultFoo = Foo{
-	// ...
-}
-
-// or, better, for testability:
-
 var defaultFoo = newDefaultFoo()
 
 func newDefaultFoo() Foo {
-	return Foo{
-		// ...
-	}
+	return Foo{ /* ... */ }
 }
 ```
 
-</td></tr>
-<tr><td>
-
-```go
-type Config struct {
-	// ...
-}
-
-var config Config
-
-func init() {
-	// Bad: based on current directory
-	workingDirectory, _ := os.Getwd()
-
-	// Bad: I/O
-	rawConfig, _ := os.ReadFile(
-		filepath.Join(workingDirectory, "config", "config.yaml"),
-	)
-
-	yaml.Unmarshal(rawConfig, &config)
-}
-```
-
-</td><td>
+Load environment-dependent configuration explicitly and propagate errors:
 
 ```go
 type Config struct {
@@ -103,20 +51,12 @@ func loadConfig() (Config, error) {
 	if decodeError := yaml.Unmarshal(rawConfig, &config); decodeError != nil {
 		return Config{}, fmt.Errorf("decode config: %w", decodeError)
 	}
-
 	return config, nil
 }
 ```
 
-</td></tr>
-</tbody></table>
+Valid uses of `init()` can include complex initialization not expressible as a single
+assignment, plugin registration (`database/sql` drivers or encoding registries), and
+deterministic precomputation such as [Google Cloud Functions] optimizations.
 
-Considering the above, some situations in which `init()` may be preferable or
-necessary might include:
-
-- Complex expressions that cannot be represented as single assignments.
-- Pluggable hooks, such as `database/sql` dialects, encoding type registries, etc.
-- Optimizations to [Google Cloud Functions] and other forms of deterministic
-  precomputation.
-
-  [Google Cloud Functions]: https://cloud.google.com/functions/docs/bestpractices/tips#use_global_variables_to_reuse_objects_in_future_invocations
+[Google Cloud Functions]: https://cloud.google.com/functions/docs/bestpractices/tips#use_global_variables_to_reuse_objects_in_future_invocations

@@ -1,53 +1,20 @@
 # Don't fire-and-forget goroutines
 
-Goroutines are lightweight, but they're not free:
-at minimum, they cost memory for their stack and CPU to be scheduled.
-While these costs are small for typical uses of goroutines,
-they can cause significant performance issues
-when spawned in large numbers without controlled lifetimes.
-Goroutines with unmanaged lifetimes can also cause other issues
-like preventing unused objects from being garbage collected
-and holding onto resources that are otherwise no longer used.
+Goroutines consume stack memory and scheduling CPU. Uncontrolled lifetimes can
+accumulate these costs, retain otherwise unused objects and resources, and prevent
+garbage collection. Do not leak goroutines in production.
 
-Therefore, do not leak goroutines in production code.
-Test shutdown by signaling the goroutine and waiting for completion.
-A leak checker may supplement those tests when needed;
-it is not required as a new dependency for every worker.
-
-In general, every goroutine:
-
-- must have a predictable time at which it will stop running; or
-- there must be a way to signal to the goroutine that it should stop
-
-In both cases, there must be a way for code to block and wait for the goroutine to
-finish.
-
-For example:
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-go func() {
-	for {
-		flush()
-		time.Sleep(delay)
-	}
-}()
-```
-
-</td><td>
+Every goroutine must stop at a predictable time or accept a stop signal, and have
+an owner that can wait for completion. Test cancellation and waiting; a leak checker
+can supplement tests without being a required dependency for every worker.
 
 ```go
 var (
-	stop = make(chan struct{}) // tells the goroutine to stop
-	done = make(chan struct{}) // tells us that the goroutine exited
+	stop = make(chan struct{})
+	done = make(chan struct{})
 )
 go func() {
 	defer close(done)
-
 	ticker := time.NewTicker(delay)
 	defer ticker.Stop()
 	for {
@@ -60,25 +27,11 @@ go func() {
 	}
 }()
 
-// Elsewhere...
-close(stop) // signal the goroutine to stop
-<-done      // and wait for it to exit
+// During shutdown:
+close(stop) // Signal cancellation.
+<-done      // Wait for completion.
 ```
 
-</td></tr>
-<tr><td>
-
-There's no way to stop this goroutine.
-This will run until the application exits.
-
-</td><td>
-
-This goroutine can be stopped with `close(stop)`,
-and we can wait for it to exit with `<-done`.
-
-</td></tr>
-</tbody></table>
-
-Stop producers before closing a shared queue.
-Wait for workers without holding locks they need to finish.
-Document whether shutdown drains pending work and how background errors reach the caller.
+An endless `flush`/`Sleep` loop without cancellation lasts until process exit.
+Stop producers before closing shared queues; wait without holding locks workers
+need. Document whether shutdown drains work and how background errors reach callers.
