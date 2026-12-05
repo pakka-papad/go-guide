@@ -1,22 +1,6 @@
 # Embedding in Structs
 
-Embedded types should be at the top of the field list of a
-struct, and there must be an empty line separating embedded fields from regular
-fields.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-type client struct {
-	version int
-	http.Client
-}
-```
-
-</td><td>
+Put embedded fields first, followed by a blank line before named fields:
 
 ```go
 type client struct {
@@ -26,61 +10,26 @@ type client struct {
 }
 ```
 
-</td></tr>
-</tbody></table>
+Embed only to add meaningful functionality, not for cosmetics or convenience.
+Would every promoted method and field be appropriate directly on the outer type?
+If not, use a named field. See [Avoid Embedding Types in Public Structs](embed-public.md).
 
-Embedding should provide tangible benefit, like adding or augmenting
-functionality in a semantically-appropriate way. It should do this with zero
-adverse user-facing effects (see also: [Avoid Embedding Types in Public Structs](embed-public.md)).
+Embedding must not:
 
-Exception: Mutexes should not be embedded, even on unexported types. See also: [Zero-value Mutexes are Valid](mutex-zero-value.md).
+- Make construction or use harder, or remove a useful zero value.
+- Expose unrelated methods, fields, unexported types, or implementation details,
+  or let callers observe or control internals.
+- Change copy semantics, the intended API, or type semantics.
+- Use a non-canonical form of the inner type or wrap its methods with surprising behavior.
 
-Embedding **should not**:
+Never embed mutexes, even in unexported structs: promoted `Lock`/`Unlock` methods
+let callers control internal synchronization. See [Zero-value Mutexes are Valid](mutex-zero-value.md).
 
-- Be purely cosmetic or convenience-oriented.
-- Make outer types more difficult to construct or use.
-- Affect outer types' zero values. If the outer type has a useful zero value, it
-  should still have a useful zero value after embedding the inner type.
-- Expose unrelated functions or fields from the outer type as a side-effect of
-  embedding the inner type.
-- Expose unexported types.
-- Affect outer types' copy semantics.
-- Change the outer type's API or type semantics.
-- Embed a non-canonical form of the inner type.
-- Expose implementation details of the outer type.
-- Allow users to observe or control type internals.
-- Change the general behavior of inner functions through wrapping in a way that
-  would reasonably surprise users.
-
-Simply put, embed consciously and intentionally. A good litmus test is, "would
-all of these exported inner methods/fields be added directly to the outer type";
-if the answer is "some" or "no", don't embed the inner type - use a field
-instead.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-type A struct {
-	// Bad: A.Lock() and A.Unlock() are
-	//      now available, provide no
-	//      functional benefit, and allow
-	//      users to control details about
-	//      the internals of A.
-	sync.Mutex
-}
-```
-
-</td><td>
+Embedding can support deliberate delegation, as in this writer that counts bytes
+actually written and inherits `Close`:
 
 ```go
 type countingWriteCloser struct {
-	// Good: Write() is provided at this
-	//       outer layer for a specific
-	//       purpose, and delegates work
-	//       to the inner type's Write().
 	io.WriteCloser
 
 	count int
@@ -93,57 +42,32 @@ func (currentWriter *countingWriteCloser) Write(data []byte) (int, error) {
 }
 ```
 
-</td></tr>
-<tr><td>
+Preserve zero-value usability.
+
+**Bad:** the embedded interface is nil in the zero value; `Read` and `Write` panic.
 
 ```go
 type book struct {
-	// Bad: the embedded interface is nil in the zero value.
 	io.ReadWriter
-
-	// other fields
 }
 
-// later
-
 var currentBook book
-data := make([]byte, 1)
-currentBook.Read(data)  // panic: nil interface
-currentBook.Write(data) // panic: nil interface
+currentBook.Write([]byte("text")) // Panics: nil embedded interface.
 ```
 
-</td><td>
+**Good:** the embedded `bytes.Buffer` has a usable zero value supporting `Read`,
+`String`, and `Write`.
 
 ```go
 type book struct {
-	// Good: has useful zero value
 	bytes.Buffer
-
-	// other fields
 }
-
-// later
 
 var currentBook book
-data := make([]byte, 1)
-currentBook.Read(data)  // ok
-currentBook.String()    // ok
-currentBook.Write(data) // ok
+currentBook.Write([]byte("text")) // Works without initialization.
 ```
 
-</td></tr>
-<tr><td>
-
-```go
-type Client struct {
-	sync.Mutex
-	sync.WaitGroup
-	bytes.Buffer
-	url.URL
-}
-```
-
-</td><td>
+Keep unrelated implementation fields named rather than embedding them:
 
 ```go
 type Client struct {
@@ -153,6 +77,3 @@ type Client struct {
 	endpointURL  url.URL
 }
 ```
-
-</td></tr>
-</tbody></table>

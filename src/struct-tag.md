@@ -1,47 +1,14 @@
 # Use field tags in marshaled structs
 
-Any struct field that is marshaled into JSON, YAML,
-or other formats that support tag-based field naming
-should be annotated with the relevant tag.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-type Stock struct {
-	Price int
-	Name  string
-}
-
-encodedStock, marshalError := json.Marshal(Stock{
-	Price: 137,
-	Name:  "UBER",
-})
-```
-
-</td><td>
+Tag every field serialized by JSON, YAML, or another format with tag-based names.
+Serialized names are an external contract; tags keep Go field renames from changing it:
 
 ```go
 type Stock struct {
 	Price int    `json:"price"`
-	Name  string `json:"name"`
-	// Safe to rename Name to Symbol.
+	Name  string `json:"name"` // Can rename to Symbol without changing JSON.
 }
-
-encodedStock, marshalError := json.Marshal(Stock{
-	Price: 137,
-	Name:  "UBER",
-})
 ```
 
-</td></tr>
-</tbody></table>
-
-Rationale:
-The serialized form of the structure is a contract between different systems.
-Changes to the structure of the serialized form--including field names--break
-this contract. Specifying field names inside tags makes the contract explicit,
-and it guards against accidentally breaking the contract by refactoring or
-renaming fields.
+For example, `json.Marshal(Stock{Price: 137, Name: "UBER"})` uses `price` and `name`
+regardless of the Go field names. Without tags, renaming a field can break the contract.

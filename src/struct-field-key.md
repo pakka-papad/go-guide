@@ -1,41 +1,30 @@
 # Use Field Names to Initialize Structs
 
-You should almost always specify field names when initializing structs. This is
-now enforced by [`go vet`].
+Almost always specify field names. [`go vet`] checks unkeyed literals of imported
+struct types; this convention also applies to local types.
 
-  [`go vet`]: https://pkg.go.dev/cmd/vet
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** initialize fields by position.
 
 ```go
-k := User{"John", "Doe", true}
+user := User{"John", "Doe", true}
 ```
 
-</td><td>
+**Good:** name the fields explicitly.
 
 ```go
-k := User{
-	FirstName: "John",
-	LastName:  "Doe",
-	Admin:     true,
-}
+user := User{FirstName: "John", LastName: "Doe", Admin: true}
 ```
 
-</td></tr>
-</tbody></table>
-
-Exception: Field names *may* be omitted in test tables when there are 3 or
-fewer fields.
+Exception: test tables with three or fewer fields may omit names:
 
 ```go
-tests := []struct {
-	op   Operation
-	want string
+testCases := []struct {
+	operation Operation
+	want      string
 }{
 	{Add, "add"},
 	{Subtract, "subtract"},
 }
 ```
+
+[`go vet`]: https://pkg.go.dev/cmd/vet

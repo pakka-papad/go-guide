@@ -1,23 +1,18 @@
 # Use Raw String Literals to Avoid Escaping
 
-Go supports [raw string literals](https://go.dev/ref/spec#raw_string_lit),
-which can span multiple lines and include quotes. Use these to avoid
-hand-escaped strings which are much harder to read.
+Use [raw string literals] to avoid hard-to-read escaping. They can contain quotes
+and span multiple lines.
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** escape quotes in an interpreted string literal.
 
 ```go
 wantError := "unknown name:\"test\""
 ```
 
-</td><td>
+**Good:** use a raw literal with the same value.
 
 ```go
 wantError := `unknown name:"test"`
 ```
 
-</td></tr>
-</tbody></table>
+[raw string literals]: https://go.dev/ref/spec#raw_string_lit
