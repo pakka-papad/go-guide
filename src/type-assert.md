@@ -1,30 +1,15 @@
 # Handle Type Assertion Failures
 
-The single return value form of a [type assertion] will panic on an incorrect
-type. Therefore, always use the "comma ok" idiom.
-
-  [type assertion]: https://go.dev/ref/spec#Type_assertions
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-text := value.(string)
-```
-
-</td><td>
+Use the comma-ok form of a [type assertion]. The single-result form,
+`value.(string)`, panics if the type is wrong:
 
 ```go
 text, ok := value.(string)
 if !ok {
-	// handle the error gracefully
+	// Handle the mismatch gracefully.
 }
 ```
 
-</td></tr>
-</tbody></table>
+[type assertion]: https://go.dev/ref/spec#Type_assertions
 
-<!-- TODO: There are a few situations where the single assignment form is
-fine. -->
+<!-- TODO: Document situations where single-result assertions are appropriate. -->

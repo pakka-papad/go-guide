@@ -1,11 +1,10 @@
 # Reduce Scope of Variables
 
-Keep variables and constants close to the code that uses them.
-Do not reduce scope at the expense of [avoiding shadowing](name-descriptive.md)
-or [reducing nesting](nest-less.md).
+Keep variables and constants near their use, without [shadowing](name-descriptive.md)
+or increasing [nesting](nest-less.md).
 
-If an operation only returns an error used in the condition and its body,
-declare the error in the `if` statement:
+If an operation returns only an error, declare it in `if` when only the condition
+and body use it. Name the error after its operation:
 
 ```go
 if writeError := os.WriteFile(filePath, data, 0644); writeError != nil {
@@ -13,8 +12,7 @@ if writeError := os.WriteFile(filePath, data, 0644); writeError != nil {
 }
 ```
 
-Keep a result outside the `if` when later code needs it.
-Name each error after its operation:
+Keep results outside the `if` when later code needs them:
 
 ```go
 data, readError := os.ReadFile(filePath)
@@ -28,8 +26,7 @@ fmt.Println(config)
 return nil
 ```
 
-Constants do not need package scope unless they are shared across functions
-or belong to the package's contract:
+Keep constants local unless shared across functions or part of the package contract:
 
 ```go
 func printDefaultPort() {

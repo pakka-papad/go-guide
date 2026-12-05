@@ -1,36 +1,25 @@
 # Test Tables
 
-Use table-driven tests with [subtests] when several cases share the same test logic.
-Prefer a direct test when a table adds indirection without reducing repetition.
-The standard `testing` package is sufficient for straightforward assertions.
-
-  [subtests]: https://go.dev/blog/subtests
-
-Use descriptive names such as `testCases` and `testCase`.
-Give each case a useful name and label inputs and expected outputs clearly.
+Use table-driven tests with [subtests] when cases share logic; use direct tests when
+a table adds indirection without reducing repetition. Standard `testing` suffices
+for simple assertions. Name cases, inputs, and expectations clearly, using names
+such as `testCases` and `testCase`. Use `subtest` or another distinct name for nested
+test parameters to avoid shadowing outer parameters:
 
 ```go
 func TestSplitHostPort(t *testing.T) {
 	testCases := []struct {
-		name     string
-		address  string
-		wantHost string
-		wantPort string
+		name, address, wantHost, wantPort string
 	}{
 		{
-			name:     "numeric port",
-			address:  "192.0.2.0:8000",
-			wantHost: "192.0.2.0",
-			wantPort: "8000",
+			name: "numeric port", address: "192.0.2.0:8000",
+			wantHost: "192.0.2.0", wantPort: "8000",
 		},
 		{
-			name:     "empty host",
-			address:  ":8000",
-			wantHost: "",
-			wantPort: "8000",
+			name: "empty host", address: ":8000",
+			wantHost: "", wantPort: "8000",
 		},
 	}
-
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(subtest *testing.T) {
 			host, port, splitError := net.SplitHostPort(testCase.address)
@@ -46,29 +35,20 @@ func TestSplitHostPort(t *testing.T) {
 }
 ```
 
-Name nested test parameters `subtest` or another distinct name instead of shadowing `t`.
-
 ## Avoid Unnecessary Complexity in Table Tests
 
-A table should make related cases easier to compare.
-If each case needs different setup functions, mock expectations, or conditional
-assertions, separate tests may be clearer.
+- Test observable behavior and failure outcomes, not implementation steps.
+- Assert only relevant outcomes; avoid unrelated global state or environment dependencies.
+- Keep fields useful across cases and the shared body simple; success/error branches are fine.
 
-- Focus on the behavior under test and assert only relevant outcomes.
-- Keep each field useful across the cases in its table.
-- Avoid assertions that depend on unrelated global state or environment details.
-- Keep the shared body straightforward; a simple success/error branch is fine.
-
-Test observable behavior and failure outcomes rather than mirroring implementation steps.
+Use separate tests if cases need different setup functions, mock expectations, or
+conditional assertions that make the table harder to compare.
 
 ## Parallel Tests
 
-Use `t.Parallel()` only when cases can run independently.
-Check shared state and cleanup behavior before enabling it.
-
-For packages using Go 1.22 or later language semantics, range variables declared
-with `:=` are distinct for each iteration.
-Do not add a shadowing assignment such as `testCase := testCase`.
+Use `t.Parallel()` only for independent cases after checking shared state and cleanup.
+With Go 1.22+ language semantics, range variables declared with `:=` are distinct
+per iteration; do not add `testCase := testCase`:
 
 ```go
 for _, testCase := range testCases {
@@ -79,7 +59,8 @@ for _, testCase := range testCases {
 }
 ```
 
-For an older supported Go version that needs an explicit closure copy,
-use a distinct name such as `currentTestCase := testCase` and capture that name.
-The per-iteration guarantee does not apply when a loop assigns to an existing
-variable with `=` instead of declaring it with `:=`.
+On older supported versions, capture a distinct copy such as
+`currentTestCase := testCase`. The per-iteration guarantee does not apply to `=`
+assignments to existing variables.
+
+[subtests]: https://go.dev/blog/subtests

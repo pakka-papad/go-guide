@@ -1,59 +1,36 @@
 # Local Variable Declarations
 
-Short variable declarations (`:=`) should be used if a variable is being set to
-some value explicitly.
+Use `:=` for explicitly initialized locals, except in [grouped declarations](decl-group.md).
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** use `var` for an explicitly initialized local.
 
 ```go
 var message = "foo"
 ```
 
-</td><td>
+**Good:** use a short declaration.
 
 ```go
 message := "foo"
 ```
 
-</td></tr>
-</tbody></table>
+Use `var` when the zero value is clearer, as with [empty slices].
 
-However, there are cases where the default value is clearer when the `var`
-keyword is used. [Declaring Empty Slices], for example.
-
-  [Declaring Empty Slices]: https://go.dev/wiki/CodeReviewComments#declaring-empty-slices
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** initialize an empty slice literal.
 
 ```go
-func f(list []int) {
-	filtered := []int{}
-	for _, value := range list {
-		if value > 10 {
-			filtered = append(filtered, value)
-		}
+filtered := []int{}
+```
+
+**Good:** declare the zero-value slice and append as needed.
+
+```go
+var filtered []int
+for _, value := range list {
+	if value > 10 {
+		filtered = append(filtered, value)
 	}
 }
 ```
 
-</td><td>
-
-```go
-func f(list []int) {
-	var filtered []int
-	for _, value := range list {
-		if value > 10 {
-			filtered = append(filtered, value)
-		}
-	}
-}
-```
-
-</td></tr>
-</tbody></table>
+[empty slices]: https://go.dev/wiki/CodeReviewComments#declaring-empty-slices
