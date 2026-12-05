@@ -1,98 +1,27 @@
 # nil is a valid slice
 
-`nil` is a valid slice of length 0.
+A nil slice has length zero, but differs from an initialized empty slice in contexts
+such as serialization.
 
 ## Returning Empty Slices
 
-Return `nil` rather than allocating an empty slice.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-if x == "" {
-	return []int{}
-}
-```
-
-</td><td>
-
-```go
-if x == "" {
-	return nil
-}
-```
-
-</td></tr>
-</tbody></table>
+Prefer `return nil` to `return []int{}` when the contract does not require a non-nil slice.
 
 ## Checking Emptiness
 
-Check `len(values) == 0`, not whether a slice is `nil`.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-func isEmpty(values []string) bool {
-	return values == nil
-}
-```
-
-</td><td>
-
-```go
-func isEmpty(values []string) bool {
-	return len(values) == 0
-}
-```
-
-</td></tr>
-</tbody></table>
+Use `len(values) == 0`; `values == nil` does not detect non-nil empty slices.
 
 ## Declaring Empty Slices
 
-The zero value is ready for appending without an initial allocation.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
-
-```go
-numbers := []int{}
-// or, numbers := make([]int)
-
-if add1 {
-	numbers = append(numbers, 1)
-}
-
-if add2 {
-	numbers = append(numbers, 2)
-}
-```
-
-</td><td>
+Prefer `var numbers []int` to `numbers := []int{}` or `make([]int, 0)`.
+The zero value needs no initial allocation and is ready for append:
 
 ```go
 var numbers []int
-
 if add1 {
 	numbers = append(numbers, 1)
 }
-
 if add2 {
 	numbers = append(numbers, 2)
 }
 ```
-
-</td></tr>
-</tbody></table>
-
-Remember that, while it is a valid slice, a nil slice is not equivalent to an
-allocated slice of length 0 - one is nil and the other is not - and the two may
-be treated differently in different situations (such as serialization).

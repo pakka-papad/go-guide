@@ -1,40 +1,31 @@
 # Avoid repeated string-to-byte conversions
 
-Do not create byte slices from a fixed string repeatedly. Instead, perform the
-conversion once and capture the result.
+Convert a fixed string once and reuse the byte slice rather than converting on each write.
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** convert inside every loop iteration.
 
 ```go
-for i := 0; i < b.N; i++ {
-	w.Write([]byte("Hello world"))
+for benchmarkIndex := 0; benchmarkIndex < b.N; benchmarkIndex++ {
+	if _, writeError := writer.Write([]byte("Hello world")); writeError != nil {
+		b.Fatal(writeError)
+	}
 }
 ```
 
-</td><td>
+**Good:** convert before the loop and reuse the bytes.
 
 ```go
 data := []byte("Hello world")
-for i := 0; i < b.N; i++ {
-	w.Write(data)
+for benchmarkIndex := 0; benchmarkIndex < b.N; benchmarkIndex++ {
+	if _, writeError := writer.Write(data); writeError != nil {
+		b.Fatal(writeError)
+	}
 }
 ```
 
-</td></tr>
-<tr><td>
+Example benchmark results:
 
-```plain
-BenchmarkBad-4   50000000   22.2 ns/op
-```
-
-</td><td>
-
-```plain
-BenchmarkGood-4  500000000   3.25 ns/op
-```
-
-</td></tr>
-</tbody></table>
+| Benchmark | Conversion | Iterations | Time |
+| --- | --- | --- | --- |
+| `BenchmarkBad-4` | Repeated inside the loop | 50000000 | 22.2 ns/op |
+| `BenchmarkGood-4` | Once before the loop; bytes reused | 500000000 | 3.25 ns/op |
