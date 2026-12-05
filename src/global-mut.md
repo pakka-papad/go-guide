@@ -1,76 +1,50 @@
 # Avoid Mutable Globals
 
-Avoid mutating global variables, instead opting for dependency injection.
-This applies to function pointers as well as other kinds of values.
+Inject dependencies instead of mutating globals, including function values.
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** replace a package-level clock in tests, even with deferred restoration.
 
 ```go
-// sign.go
-
 var timeNow = time.Now
 
 func sign(message string) string {
-	now := timeNow()
-	return signWithTime(message, now)
+	return signWithTime(message, timeNow())
+}
+
+func TestSign(t *testing.T) {
+	previousTimeNow := timeNow
+	timeNow = func() time.Time { return someFixedTime }
+	defer func() { timeNow = previousTimeNow }()
+	if got := sign(give); got != want {
+		t.Fatalf("sign(%q) = %q, want %q", give, got, want)
+	}
 }
 ```
 
-</td><td>
+**Good:** give each signer its own clock.
 
 ```go
-// sign.go
-
 type signer struct {
 	now func() time.Time
 }
 
 func newSigner() *signer {
-	return &signer{
-		now: time.Now,
-	}
+	return &signer{now: time.Now}
 }
 
 func (currentSigner *signer) Sign(message string) string {
-	now := currentSigner.now()
-	return signWithTime(message, now)
+	return signWithTime(message, currentSigner.now())
 }
 ```
 
-</td></tr>
-<tr><td>
+A test can replace that instance's clock without changing and restoring global state:
 
 ```go
-// sign_test.go
-
-func TestSign(t *testing.T) {
-	oldTimeNow := timeNow
-	timeNow = func() time.Time {
-		return someFixedTime
-	}
-	defer func() { timeNow = oldTimeNow }()
-
-	assert.Equal(t, want, sign(give))
-}
-```
-
-</td><td>
-
-```go
-// sign_test.go
-
 func TestSigner(t *testing.T) {
 	currentSigner := newSigner()
-	currentSigner.now = func() time.Time {
-		return someFixedTime
+	currentSigner.now = func() time.Time { return someFixedTime }
+	if got := currentSigner.Sign(give); got != want {
+		t.Fatalf("Sign(%q) = %q, want %q", give, got, want)
 	}
-
-	assert.Equal(t, want, currentSigner.Sign(give))
 }
 ```
-
-</td></tr>
-</tbody></table>

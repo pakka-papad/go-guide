@@ -1,44 +1,30 @@
 # Top-level Variable Declarations
 
-At the top level, use the standard `var` keyword. Do not specify the type,
-unless it is not the same type as the expression.
+Use `var` at package scope. Omit the type when the initializer already has the
+desired type.
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** repeat the initializer's type.
 
 ```go
-var defaultName string = F()
-
-func F() string { return "A" }
+var defaultName string = makeDefaultName()
 ```
 
-</td><td>
+**Good:** infer the type from the initializer.
 
 ```go
-var defaultName = F()
+var defaultName = makeDefaultName()
 
-// Since F already states that it returns a string, we don't need to specify
-// the type again.
-
-func F() string { return "A" }
+func makeDefaultName() string { return "A" }
 ```
 
-</td></tr>
-</tbody></table>
-
-Specify the type if the type of the expression does not match the desired type
-exactly.
+Specify the type when it differs from the initializer's type, such as exposing
+an `error` interface instead of the concrete `myError`:
 
 ```go
 type myError struct{}
 
+var defaultError error = newError()
+
 func (myError) Error() string { return "error" }
-
-func F() myError { return myError{} }
-
-var defaultError error = F()
-
-// F returns an object of type myError but we want error.
+func newError() myError       { return myError{} }
 ```

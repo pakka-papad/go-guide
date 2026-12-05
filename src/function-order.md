@@ -1,55 +1,22 @@
 # Function Grouping and Ordering
 
-- Functions should be sorted in rough call order.
-- Functions in a file should be grouped by receiver.
-
-Therefore, exported functions should appear first in a file, after
-`struct`, `const`, `var` definitions.
-
-A `newXYZ()`/`NewXYZ()` may appear after the type is defined, but before the
-rest of the methods on the receiver.
-
-Since functions are grouped by receiver, plain utility functions should appear
-towards the end of the file.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+Put type, constant, and variable definitions before functions. Group methods by
+receiver and arrange functions in rough call order, with exported functions first
+and plain utility helpers near the end. A constructor (`newXYZ` or `NewXYZ`) may
+immediately follow its type, before its methods:
 
 ```go
-func (s *something) Cost() {
-  return calcCost(s.weights)
+type weightedItem struct {
+	weights []int
 }
 
-type something struct{ ... }
+func newWeightedItem() *weightedItem { return &weightedItem{} }
 
-func calcCost(n []int) int {...}
-
-func (s *something) Stop() {...}
-
-func newSomething() *something {
-    return &something{}
+func (currentItem *weightedItem) Cost() int {
+	return calcCost(currentItem.weights)
 }
+
+func (currentItem *weightedItem) Stop() { /* ... */ }
+
+func calcCost(weights []int) int { /* ... */ return 0 }
 ```
-
-</td><td>
-
-```go
-type something struct{ ... }
-
-func newSomething() *something {
-    return &something{}
-}
-
-func (s *something) Cost() int {
-  return calcCost(s.weights)
-}
-
-func (s *something) Stop() {...}
-
-func calcCost(n []int) int {...}
-```
-
-</td></tr>
-</tbody></table>
