@@ -1,35 +1,13 @@
 # Zero-value Mutexes are Valid
 
-The zero-value of `sync.Mutex` and `sync.RWMutex` is valid, so you almost
-never need a pointer to a mutex.
+`sync.Mutex` and `sync.RWMutex` have usable zero values; pointers to mutexes are
+rarely needed. Prefer `var entriesMutex sync.Mutex` to `new(sync.Mutex)`.
 
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+In a struct used by pointer, keep the mutex as a named value field. Never embed
+mutexes, even in unexported types: that exposes `Mutex`, `Lock`, and `Unlock` as part
+of the outer API rather than keeping synchronization private.
 
-```go
-entriesMutex := new(sync.Mutex)
-entriesMutex.Lock()
-```
-
-</td><td>
-
-```go
-var entriesMutex sync.Mutex
-entriesMutex.Lock()
-```
-
-</td></tr>
-</tbody></table>
-
-If you use a struct by pointer, then the mutex should be a non-pointer field on
-it. Do not embed the mutex on the struct, even if the struct is not exported.
-
-<table>
-<thead><tr><th>Bad</th><th>Good</th></tr></thead>
-<tbody>
-<tr><td>
+**Bad:** embed the mutex, exposing its field and methods to callers.
 
 ```go
 type SMap struct {
@@ -37,55 +15,23 @@ type SMap struct {
 
 	data map[string]string
 }
-
-func NewSMap() *SMap {
-	return &SMap{
-		data: make(map[string]string),
-	}
-}
-
-func (currentMap *SMap) Get(key string) string {
-	currentMap.Lock()
-	defer currentMap.Unlock()
-
-	return currentMap.data[key]
-}
 ```
 
-</td><td>
+**Good:** keep synchronization in a named field.
 
 ```go
 type SMap struct {
 	entriesMutex sync.Mutex
-
-	data map[string]string
+	data         map[string]string
 }
 
 func NewSMap() *SMap {
-	return &SMap{
-		data: make(map[string]string),
-	}
+	return &SMap{data: make(map[string]string)}
 }
 
 func (currentMap *SMap) Get(key string) string {
 	currentMap.entriesMutex.Lock()
 	defer currentMap.entriesMutex.Unlock()
-
 	return currentMap.data[key]
 }
 ```
-
-</td></tr>
-
-<tr><td>
-
-The `Mutex` field, and the `Lock` and `Unlock` methods are unintentionally part
-of the exported API of `SMap`.
-
-</td><td>
-
-The mutex and its methods are implementation details of `SMap` hidden from its
-callers.
-
-</td></tr>
-</tbody></table>
